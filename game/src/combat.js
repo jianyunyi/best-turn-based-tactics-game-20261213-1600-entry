@@ -16,7 +16,16 @@ export function previewAgainst(state, attacker, target, ability = false) {
   if (ability && attacker.className === 'Lancer') options = { damageBonus: 1 + (attacker.tier > 1 ? 2 : 0), bonus: 5, bonusLabel: 'Spear rush' };
   const preview = damagePreview(attacker, target, state.terrain, options);
   const landing = ability && attacker.className === 'Lancer' ? shoveLanding(attacker, target, state.terrain, state.units) : null;
-  return { target, ...preview, landing, ability: ability ? abilityName(attacker) : 'Strike' };
+  const counter = counterPreview(state, attacker, target, ability);
+  return { target, ...preview, landing, counter, ability: ability ? abilityName(attacker) : 'Strike' };
+}
+
+function counterPreview(state, attacker, defender, ability) {
+  const check = canAttack(defender, attacker, state.terrain);
+  if (!check.ok) return { reason: check.reason.startsWith('Forest') ? 'blocked' : 'out of range' };
+  if (ability || defender.boss) return { reason: 'no reaction' };
+  const reply = damagePreview(defender, attacker, state.terrain);
+  return { chance: reply.chance, damage: attacker.shield ? 0 : reply.damage + (attacker.marked ? 2 : 0) };
 }
 
 function rollHit(state, attacker, target, options = {}) {
@@ -29,7 +38,7 @@ function rollHit(state, attacker, target, options = {}) {
   }
   const critical = state.random() < preview.crit / 100;
   const damage = Math.max(1, Math.round(preview.damage * (critical ? 1.5 : 1)));
-  applyDamage(state, target, damage, { critical });
+  applyDamage(state, target, damage, { critical, burn: options.burn });
   if (critical) { state.shake = 0.18; addFloater(state, target.x, target.y, 'CRITICAL', COLORS.crit, 'crit'); }
   return { hit: true, preview, critical };
 }
@@ -39,7 +48,10 @@ function strike(state, attacker, target) {
   if (!check.ok) { addFloater(state, attacker.x, attacker.y, check.reason.toUpperCase(), COLORS.red); return false; }
   makeShot(state, attacker, target, attacker.className === 'Ranger' ? 'arrow' : 'slash', '#F2EEE6');
   rollHit(state, attacker, target);
-  checkOutcome(state);
+  if (target.alive && !counterPreview(state, attacker, target, false).reason) {
+    makeShot(state, target, attacker, 'shot', COLORS.emberRed);
+    rollHit(state, target, attacker, { critChance: 0 });
+  }
   return true;
 }
 
@@ -77,7 +89,7 @@ export function useAbility(state, actor, x, y) {
       makeShot(state, actor, enemy, 'arrow', '#EAF7FF');
       rollHit(state, actor, enemy, { damageBonus: actor.atk + 2 + (actor.tier > 1 ? 2 : 0), critChance: 0 });
     }
-    state.effects.push({ kind: 'pierce', from: [actor.x, actor.y], to: [hits[hits.length - 1].x, hits[hits.length - 1].y], age: 0, duration: 0.55, color: '#7CC8FF' });
+    state.effects.push({ kind: 'pierce', count: hits.length, from: [actor.x, actor.y], to: [hits[hits.length - 1].x, hits[hits.length - 1].y], age: 0, duration: 0.55, color: '#7CC8FF' });
     addFloater(state, actor.x, actor.y, `PIERCE ×${hits.length}`, COLORS.gold);
     recordJournal(state, 'ability', `Piercing Shot passes through ${hits.length} Legion unit${hits.length === 1 ? '' : 's'}.`, actor.id);
   } else if (name === 'Ash Mage') {
@@ -88,7 +100,7 @@ export function useAbility(state, actor, x, y) {
     const victims = unitsInCross(state.units, x, y, radius).filter((unit) => unit.faction !== actor.faction);
     for (const enemy of victims) {
       makeShot(state, actor, enemy, 'cinder', '#FF8A5C');
-      applyDamage(state, enemy, actor.atk * 2 + 2 + (actor.tier > 1 ? 2 : 0), { burn: 1 });
+      rollHit(state, actor, enemy, { base: 100, damageBonus: actor.atk + 2 + (actor.tier > 1 ? 2 : 0), burn: 1 });
     }
     for (const [cx, cy] of cells) {
       const old = state.terrain[cy][cx];

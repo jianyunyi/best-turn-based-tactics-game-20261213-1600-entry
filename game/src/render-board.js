@@ -1,5 +1,5 @@
 import { COLORS, VIEW } from './config.js';
-import { tileAt } from './rules.js';
+import { crossCells, enemyThreats, tileAt } from './rules.js';
 
 const { tile, boardX, boardY, cols, rows } = VIEW;
 const tileRect = (x, y) => ({ x: boardX + x * tile, y: boardY + y * tile, w: tile, h: tile });
@@ -117,6 +117,13 @@ function drawFort(ctx, x, y) {
 function drawFire(ctx, x, y, gx, gy, scorched = false) {
   ctx.fillStyle = scorched ? COLORS.ash : '#48352d';
   ctx.fillRect(x, y, tile, tile);
+  if (scorched) {
+    for (let mark = 0; mark < 18; mark++) {
+      ctx.fillStyle = mark % 5 ? '#74645d' : COLORS.emberRed;
+      ctx.fillRect(x + 5 + seededNoise(gx + mark, gy, 49) * 49, y + 5 + seededNoise(gy + mark, gx, 53) * 53, 5, 2);
+    }
+    return;
+  }
   ctx.fillStyle = '#7A2A18';
   ctx.beginPath(); ctx.ellipse(x + 33, y + 39, 19, 14, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = COLORS.fire;
@@ -172,15 +179,15 @@ export function drawBoardBase(ctx, state) {
   ctx.strokeRect(boardX, boardY, cols * tile, rows * tile);
 }
 
-function drawOverlayCell(ctx, x, y, fill, edge, alpha = 0.25) {
+function drawOverlayCell(ctx, x, y, fill, edge, alpha, region, width) {
   const { x: px, y: py } = tileRect(x, y);
   ctx.fillStyle = fill;
   ctx.globalAlpha = alpha;
   ctx.fillRect(px, py, tile, tile);
   ctx.globalAlpha = 1;
   ctx.strokeStyle = edge;
-  ctx.lineWidth = 2;
-  const has = (dx, dy) => dx >= 0 && dy >= 0 && dx < cols && dy < rows;
+  ctx.lineWidth = width;
+  const has = (dx, dy) => region.has([dx, dy].join(','));
   ctx.beginPath();
   if (!has(x - 1, y)) { ctx.moveTo(px + 1, py); ctx.lineTo(px + 1, py + tile); }
   if (!has(x + 1, y)) { ctx.moveTo(px + tile - 1, py); ctx.lineTo(px + tile - 1, py + tile); }
@@ -190,20 +197,34 @@ function drawOverlayCell(ctx, x, y, fill, edge, alpha = 0.25) {
 }
 
 export function drawOverlays(ctx, state) {
+  if (state.showThreats) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,76,61,.8)'; ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (const key of enemyThreats(state.terrain, state.units)) {
+      const point = tileRect(...key.split(',').map(Number));
+      for (let step = 8; step < tile * 2; step += 16) {
+        const low = Math.max(0, step - tile), high = Math.min(tile, step);
+        ctx.moveTo(point.x + low, point.y + high); ctx.lineTo(point.x + high, point.y + low);
+      }
+    }
+    ctx.stroke(); ctx.restore();
+  }
   for (const key of state.reachable.keys()) {
     const [x, y] = key.split(',').map(Number);
-    drawOverlayCell(ctx, x, y, COLORS.move, COLORS.moveEdge, 0.22);
+    drawOverlayCell(ctx, x, y, COLORS.move, COLORS.moveEdge, state.mode === 'ability' ? 0.22 : 0.32, state.reachable, 2);
   }
   if (state.mode === 'ability' && state.selectedId) {
     const selected = state.units.find((unit) => unit.id === state.selectedId);
     const cells = selected?.className === 'Ash Mage'
       ? (() => {
         const center = state.hovered ?? (state.preview?.target ? { x: state.preview.target.x, y: state.preview.target.y } : selected);
-        return [[center.x, center.y], [center.x - 1, center.y], [center.x + 1, center.y], [center.x, center.y - 1], [center.x, center.y + 1]]
+        return crossCells(center.x, center.y, selected.tier > 1 ? 2 : 1)
           .filter(([x, y]) => x >= 0 && y >= 0 && x < cols && y < rows);
       })()
       : Array.from({ length: cols * rows }, (_, index) => [index % cols, Math.floor(index / cols)]).filter(([x, y]) => Math.abs(x - selected.x) + Math.abs(y - selected.y) <= selected.range);
-    for (const [x, y] of cells) drawOverlayCell(ctx, x, y, COLORS.attack, '#FF8A5C', 0.28);
+    const region = new Set(cells.map(cell => cell.join(',')));
+    for (const [x, y] of cells) drawOverlayCell(ctx, x, y, COLORS.attack, '#FF8A5C', 0.30, region, 3);
   }
   if (state.preview?.target) {
     const target = state.preview.target;

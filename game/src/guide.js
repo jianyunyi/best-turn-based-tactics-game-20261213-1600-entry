@@ -58,7 +58,7 @@ const PAGES = [
       ['CINDERWOOD', `${OBJECTIVES[1].goal}. The banner is worth more than a clean fight.`],
       ['THRONE OF ASH', `${OBJECTIVES[2].goal}. The telegraphed slam is a chance to take the flank.`],
       ['DOCTRINES', 'Longer Stride improves movement, Hardened Line adds health, Ember Mastery raises skill tiers.'],
-      ['CONTROLS', 'Esc cancels an ability. M toggles sound. H opens or closes this manual.'],
+      ['CONTROLS', 'Hold Shift for enemy threats. Esc cancels an ability. M toggles sound. H closes this manual.'],
     ],
   },
 ];

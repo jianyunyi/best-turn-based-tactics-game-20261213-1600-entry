@@ -198,6 +198,7 @@ export function bindInput(canvas, state) {
       chooseUpgrade(state, ['march', 'vitality', 'mastery'][index]); saveCampaign(state); return;
     }
     if (state.screen !== 'battle') return;
+    if (event.key === 'Shift') state.showThreats = true;
     if (event.code === 'KeyH') { state.guideOpen = true; return; }
     if (event.code === 'Escape') { state.mode = 'select'; state.preview = null; return; }
     if (event.code === 'KeyM') { state.muted = !audio.mute(); return; }
@@ -226,11 +227,16 @@ export function bindInput(canvas, state) {
   };
   canvas.addEventListener('click', onClick);
   canvas.addEventListener('pointermove', onMove);
+  const clearThreats = event => { if (!event.shiftKey) state.showThreats = false; };
+  window.addEventListener('keyup', clearThreats);
+  window.addEventListener('blur', clearThreats);
   window.addEventListener('keydown', onKey);
   return () => {
     canvas.removeEventListener('click', onClick);
     canvas.removeEventListener('pointermove', onMove);
     window.removeEventListener('keydown', onKey);
+    window.removeEventListener('keyup', clearThreats);
+    window.removeEventListener('blur', clearThreats);
   };
 }
 

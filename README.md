@@ -33,6 +33,7 @@ Between maps, choose a field doctrine: longer stride, hardened line, ember maste
 | Input | Action |
 | --- | --- |
 | Mouse | Select unit, preview move/attack, confirm |
+| Hold Shift | Show enemy movement and attack threats with red hatching |
 | 1–5 | Choose ability |
 | U | Undo move (before attacking) |
 | Space | Wait |

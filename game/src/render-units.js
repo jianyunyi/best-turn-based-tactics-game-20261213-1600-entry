@@ -51,9 +51,9 @@ function drawRanger(ctx, cx, cy, enemy) {
   ctx.fillStyle = enemy ? COLORS.enemy : '#287f83';
   fillPoly(ctx, [[cx - 7, cy - 4], [cx + 7, cy - 4], [cx + 9, cy + 13], [cx, cy + 18], [cx - 9, cy + 13]]);
   drawHelmet(ctx, cx, cy - 8, 'hood', enemy);
-  const bowX = cx + (enemy ? 15 : -15);
+  const bowX = cx + (enemy ? -12 : 12);
   ctx.strokeStyle = enemy ? COLORS.emberRed : COLORS.gold; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.arc(bowX, cy + 2, 17, -1.25, 1.25, enemy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(bowX, cy - 16); ctx.quadraticCurveTo(bowX + (enemy ? -23 : 23), cy, bowX, cy + 18); ctx.stroke();
   ctx.strokeStyle = '#eadcae'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(bowX, cy - 15); ctx.lineTo(bowX, cy + 18); ctx.stroke();
   ctx.strokeStyle = '#493c28'; ctx.lineWidth = 2;
@@ -108,78 +108,35 @@ function drawMedic(ctx, cx, cy, enemy) {
   ctx.strokeStyle = enemy ? COLORS.emberRed : '#ded2ae'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(cx - 18, cy + 17); ctx.lineTo(cx - 18, cy - 19); ctx.stroke();
   ctx.fillStyle = enemy ? COLORS.emberRed : '#f4eee0';
-  ctx.fillRect(cx - 22, cy - 21, 8, 3); ctx.fillRect(cx - 19, cy - 24, 3, 9);
+  ctx.fillRect(cx - 25, cy - 21, 14, 4); ctx.fillRect(cx - 20, cy - 26, 4, 15);
 }
 
 function drawGenericEnemy(ctx, cx, cy, unit) {
-  const w = unit.className === 'Warlord' ? 21 : unit.className === 'Brute' ? 17 : 13;
-  const h = unit.className === 'Warlord' ? 26 : 20;
-  ctx.fillStyle = '#211b1e';
-  fillPoly(ctx, [[cx - w, cy - 7], [cx - w + 5, cy - h], [cx - 3, cy - h - 3], [cx + w - 5, cy - h], [cx + w, cy - 5], [cx + w - 2, cy + h - 2], [cx, cy + h], [cx - w + 3, cy + h - 3]]);
-  ctx.fillStyle = unit.className === 'Warlord' ? '#6c2422' : '#792c28';
-  fillPoly(ctx, [[cx - w + 4, cy - 5], [cx - w + 7, cy - h + 2], [cx, cy - h + 3], [cx + w - 7, cy - h + 2], [cx + w - 4, cy - 5], [cx + w - 6, cy + h - 6], [cx, cy + h - 3], [cx - w + 6, cy + h - 6]]);
-  ctx.strokeStyle = '#3A1E20'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(cx - w + 6, cy - 2); ctx.lineTo(cx - 3, cy + 3); ctx.lineTo(cx + 2, cy + 14); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx + w - 7, cy + 1); ctx.lineTo(cx + 5, cy + 8); ctx.stroke();
-  drawEnemyWeapon(ctx, cx, cy, unit);
-  ctx.fillStyle = '#171619';
-  ctx.fillRect(cx - 7, cy - h + 5, 14, 7);
-  ctx.fillStyle = '#FF7A3D';
-  ctx.fillRect(cx - 5, cy - h + 7, 3, 2); ctx.fillRect(cx + 3, cy - h + 7, 3, 2);
-  ctx.strokeStyle = '#2A2224'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(cx - w + 5, cy - h + 3); ctx.lineTo(cx - w - 5, cy - h - 5); ctx.moveTo(cx + w - 5, cy - h + 3); ctx.lineTo(cx + w + 4, cy - h - 6); ctx.stroke();
-  ctx.fillStyle = '#292223';
-  for (let plume = 0; plume < 3; plume += 1) {
-    const ox = (plume - 1) * 8;
-    ctx.globalAlpha = 0.55 - plume * 0.08;
-    ctx.beginPath(); ctx.arc(cx + ox, cy - h - 7 - plume * 5, 4 + plume, 0, Math.PI * 2); ctx.fill();
+  ctx.save(); ctx.translate(cx, cy);
+  ctx.fillStyle = 'rgba(39,30,37,.65)';
+  ctx.beginPath(); ctx.moveTo(9, 5); ctx.bezierCurveTo(35, -5, 12, -12, 26, -27);
+  ctx.bezierCurveTo(7, -18, 26, -11, 5, -6); ctx.fill();
+  const classes = { Raider: drawLancer, Hexer: drawMage, Arbalist: drawRanger };
+  const drawClass = classes[unit.className] ?? drawShield;
+  drawClass(ctx, 0, 0, true);
+  for (const side of [-1, 1]) {
+    ctx.save(); ctx.scale(side, 1);
+    ctx.fillStyle = '#F5B36B';
+    fillPoly(ctx, [[6,-19],[12,-20],[16,-27],[15,-16],[9,-13]]);
+    ctx.restore();
   }
-  ctx.globalAlpha = 1;
-  if (unit.className === 'Warlord') {
-    ctx.fillStyle = COLORS.gold; ctx.fillRect(cx + 22, cy - 27, 2, 20);
-    fillPoly(ctx, [[cx + 24, cy - 27], [cx + 38, cy - 23], [cx + 24, cy - 18]]);
+  ctx.fillStyle = '#211820'; ctx.fillRect(-9,-14,18,7);
+  ctx.fillStyle = '#FFB954'; ctx.fillRect(-6,-12,4,2); ctx.fillRect(2,-12,4,2);
+  if (unit.boss) {
+    ctx.fillStyle = COLORS.gold;
+    fillPoly(ctx, [[-10,-19],[-12,-30],[-5,-25],[0,-32],[5,-25],[12,-30],[10,-19]]);
   }
+  ctx.restore();
 }
 
-function drawEnemyWeapon(ctx, cx, cy, unit) {
-  ctx.save();
-  if (unit.className === 'Raider') {
-    ctx.strokeStyle = '#241a1b'; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.moveTo(cx - 11, cy + 10); ctx.quadraticCurveTo(cx - 29, cy + 5, cx - 26, cy - 14); ctx.stroke();
-    ctx.strokeStyle = '#C77864'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(cx - 11, cy + 10); ctx.quadraticCurveTo(cx - 29, cy + 5, cx - 26, cy - 14); ctx.stroke();
-    ctx.fillStyle = '#E18A63';
-    for (let tooth = 0; tooth < 3; tooth += 1) ctx.fillRect(cx - 29 + tooth * 3, cy - 8 + tooth * 4, 3, 2);
-  } else if (unit.className === 'Arbalist') {
-    ctx.fillStyle = '#352529'; ctx.fillRect(cx - 27, cy - 2, 20, 5);
-    ctx.strokeStyle = '#C77864'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(cx - 27, cy + 1); ctx.quadraticCurveTo(cx - 39, cy - 16, cx - 35, cy - 20);
-    ctx.moveTo(cx - 27, cy + 1); ctx.quadraticCurveTo(cx - 39, cy + 18, cx - 35, cy + 21); ctx.stroke();
-    ctx.strokeStyle = '#D4C6AA'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(cx - 35, cy - 20); ctx.lineTo(cx - 35, cy + 21); ctx.stroke();
-    ctx.strokeStyle = '#FF9B6A'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(cx - 30, cy + 1); ctx.lineTo(cx - 43, cy + 1); ctx.stroke();
-  } else if (unit.className === 'Hexer') {
-    ctx.strokeStyle = '#332027'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(cx - 20, cy + 18); ctx.lineTo(cx - 20, cy - 28); ctx.stroke();
-    ctx.fillStyle = '#B57CFF'; ctx.shadowColor = '#B57CFF'; ctx.shadowBlur = 8;
-    ctx.beginPath(); ctx.arc(cx - 20, cy - 30, 5, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
-    ctx.strokeStyle = '#A23E38'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(cx - 10, cy - 21); ctx.lineTo(cx - 20, cy - 31); ctx.lineTo(cx - 30, cy - 21); ctx.stroke();
-  } else if (unit.className === 'Brute') {
-    ctx.strokeStyle = '#332325'; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.moveTo(cx - 14, cy + 17); ctx.lineTo(cx - 28, cy - 14); ctx.stroke();
-    ctx.fillStyle = '#8D4A40';
-    fillPoly(ctx, [[cx - 37, cy - 22], [cx - 23, cy - 19], [cx - 19, cy - 7], [cx - 31, cy - 3], [cx - 41, cy - 11]]);
-    ctx.strokeStyle = '#D38C65'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#E2B374'; ctx.beginPath(); ctx.arc(cx - 31, cy - 13, 2, 0, Math.PI * 2); ctx.fill();
-  } else {
-    ctx.strokeStyle = '#281c1d'; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.moveTo(cx - 15, cy + 16); ctx.lineTo(cx - 32, cy - 20); ctx.stroke();
-    ctx.fillStyle = '#A64A3D';
-    fillPoly(ctx, [[cx - 43, cy - 28], [cx - 26, cy - 22], [cx - 22, cy - 8], [cx - 36, cy - 5], [cx - 47, cy - 15]]);
-    ctx.strokeStyle = COLORS.gold; ctx.lineWidth = 2; ctx.stroke();
-  }
+export function drawMiniature(ctx, unit, x, y, size) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(size / 78, size / 78);
+  drawSilhouette(ctx, unit, 0, 5);
   ctx.restore();
 }
 
@@ -195,6 +152,7 @@ function drawSilhouette(ctx, unit, cx, cy, options = {}) {
   ctx.fillStyle = enemy ? 'rgba(176,48,42,.85)' : 'rgba(47,180,216,.85)';
   ctx.beginPath(); ctx.ellipse(cx, cy + 19, 24, 8, 0, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = enemy ? '#7c3028' : 'rgba(232,193,90,.8)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(1.18, unit.className === 'Ash Mage' || unit.className === 'Hexer' ? 0.98 : 1.13); ctx.translate(-cx, -cy);
   if (enemy) {
     drawGenericEnemy(ctx, cx, cy, unit);
   } else {
@@ -207,6 +165,7 @@ function drawSilhouette(ctx, unit, cx, cy, options = {}) {
     ctx.strokeStyle = 'rgba(159,230,255,.48)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(cx, cy - 4, 22, Math.PI, 0); ctx.stroke();
   }
+  ctx.restore();
   if (unit.shield > 0) {
     ctx.strokeStyle = '#7CC8FF'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(cx, cy + 1, 29, -0.8, 0.8); ctx.stroke();
@@ -222,6 +181,12 @@ export function drawUnit(ctx, unit, state, options = {}) {
   if (options.alpha !== undefined) ctx.globalAlpha = options.alpha;
   if (unit.alive && unit.hp > 0) {
     drawSilhouette(ctx, unit, x, y, options);
+    if (!options.ghost && state.terrain[unit.y][unit.x].type === 'high') {
+      ctx.strokeStyle = '#FFF0AC'; ctx.lineWidth = 2.5;
+      for (const offset of [0, 6]) {
+        ctx.beginPath(); ctx.moveTo(x - 29, y + offset); ctx.lineTo(x - 23, y - 5 + offset); ctx.lineTo(x - 17, y + offset); ctx.stroke();
+      }
+    }
     if (!options.ghost) {
       if (unit.hitFlash > 0) {
         ctx.globalAlpha = Math.min(0.72, unit.hitFlash * 3.2);

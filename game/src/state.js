@@ -1,5 +1,6 @@
 import { CLASS_STATS, HEROES, OBJECTIVES } from './config.js';
 import { getMap } from './maps.js';
+import { pathCosts } from './rules.js';
 import { createRng } from './rng.js';
 import { makeRoster, makeUnit, resetUnitIds } from './units.js';
 import { recordVictory } from './progression.js';
@@ -98,6 +99,9 @@ export function buildInitiative(units) {
 }
 
 export function beginActivation(state) {
+  state.preview = null;
+  state.path = [];
+  state.reachable = new Map();
   while (state.orderIndex < state.order.length) {
     const unit = state.units.find((entry) => entry.id === state.order[state.orderIndex] && entry.alive && entry.hp > 0);
     if (!unit) { state.orderIndex += 1; continue; }
@@ -109,15 +113,15 @@ export function beginActivation(state) {
     if (unit.bleed > 0) {
       applyDamage(state, unit, 2, { source: 'bleed', trueDamage: true });
       unit.bleed -= 1;
-      if (unit.hp <= 0) { state.orderIndex += 1; continue; }
+      if (unit.hp <= 0) { if (checkOutcome(state)) return; state.orderIndex += 1; continue; }
     }
     if (unit.burn > 0) {
       applyDamage(state, unit, 3, { source: 'burn', trueDamage: true });
       unit.burn -= 1;
-      if (unit.hp <= 0) { state.orderIndex += 1; continue; }
+      if (unit.hp <= 0) { if (checkOutcome(state)) return; state.orderIndex += 1; continue; }
     } else if (state.terrain[unit.y]?.[unit.x]?.type === 'fire') {
       applyDamage(state, unit, 3, { source: 'burn', trueDamage: true });
-      if (unit.hp <= 0) { state.orderIndex += 1; continue; }
+      if (unit.hp <= 0) { if (checkOutcome(state)) return; state.orderIndex += 1; continue; }
     }
     const nextPhase = unit.faction === 'enemy' ? 'enemy' : 'player';
     if (state.phase !== nextPhase) announce(state, nextPhase === 'enemy' ? 'ASHEN LEGION' : 'YOUR MOVE');
@@ -127,6 +131,7 @@ export function beginActivation(state) {
     } else {
       state.phase = 'player';
       state.selectedId = unit.id;
+      state.reachable = pathCosts(unit, state.terrain, state.units).costs;
       state.mode = 'select';
     }
     return unit;

@@ -1,5 +1,6 @@
 import { CLASS_STATS, COLORS, FONT, HEROES, OBJECTIVES, VIEW } from './config.js';
 import { abilityName } from './units.js';
+import { drawMiniature } from './render-units.js';
 
 function panel(ctx, x, y, w, h, title = '') {
   ctx.fillStyle = 'rgba(20,23,28,.94)'; ctx.fillRect(x, y, w, h);
@@ -22,11 +23,12 @@ function portrait(ctx, unit, x, y, size = 46) {
   ctx.fillStyle = unit.faction === 'ally' ? '#17323a' : '#3b211f';
   ctx.fillRect(x, y, size, size);
   ctx.strokeStyle = unit.faction === 'ally' ? '#2FB4D8' : '#B0302A'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, size - 2, size - 2);
-  ctx.fillStyle = unit.faction === 'ally' ? COLORS.gold : COLORS.emberRed;
-  ctx.font = `900 ${Math.floor(size * 0.48)}px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(unit.glyph, x + size / 2, y + size * 0.68);
-  ctx.fillStyle = '#101318'; ctx.fillRect(x + 4, y + size - 7, size - 8, 3);
-  ctx.fillStyle = unit.faction === 'ally' ? '#4FD17A' : '#E04A3A';
-  ctx.fillRect(x + 5, y + size - 6, (size - 10) * Math.max(0, unit.hp / unit.maxHp), 2);
+  drawMiniature(ctx, unit, x + size / 2, y + size / 2 - 2, size - 3);
+  const step = (size - 8) / 5;
+  for (let pip = 0; pip < 5; pip++) {
+    ctx.fillStyle = pip >= 5 * unit.hp / unit.maxHp ? '#101318' : unit.faction === 'ally' ? '#4FD17A' : '#E04A3A';
+    ctx.fillRect(x + 4 + pip * step, y + size - 6, step - 1, 3);
+  }
 }
 
 export function drawInitiative(ctx, state) {
@@ -38,8 +40,8 @@ export function drawInitiative(ctx, state) {
     const unit = state.units.find((entry) => entry.id === id);
     if (!unit) continue;
     const current = id === state.activeId;
-    const size = 46;
-    const y = current ? 17 : 9;
+    const size = current ? 46 : 40;
+    const y = current ? 15 : 12;
     if (current) {
       ctx.fillStyle = 'rgba(232,193,90,.18)'; ctx.fillRect(x - 4, 1, 64, 61);
       ctx.strokeStyle = COLORS.gold; ctx.lineWidth = 3; ctx.strokeRect(x - 3, 3, 62, 59);
@@ -92,6 +94,11 @@ function drawPreview(ctx, state) {
   if (!reasons.length) {
     ctx.fillStyle = COLORS.muted; ctx.font = `600 17px ${FONT}`; ctx.fillText('Clear shot', x + 17, y + 278);
   } else reasons.forEach((reason, index) => reasonRow(ctx, reason.label, reason.value, x + 17, y + 278 + index * 24));
+  if (preview.counter) {
+    const { reason, damage, chance } = preview.counter;
+    ctx.fillStyle = COLORS.moveEdge; ctx.font = '700 15px system-ui'; ctx.textAlign = 'left';
+    ctx.fillText('Counter: ' + (reason ? 'none — ' + reason : damage + ' @ ' + chance + '%'), x + 16, y + 350);
+  }
   if (preview.landing?.pushed) {
     ctx.fillStyle = COLORS.gold; ctx.font = `700 15px ${FONT}`;
     ctx.fillText(`GHOST → ${preview.landing.terrain ?? 'OPEN GROUND'}`, x + 16, y + h - 18);
@@ -167,7 +174,7 @@ function drawHeroCard(ctx, unit, x, y, index) {
   ctx.strokeStyle = '#8A7550'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, 222, 134);
   ctx.fillStyle = index % 2 ? '#38505a' : '#2b3438';
   ctx.beginPath(); ctx.arc(x + 40, y + 42, 28, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = COLORS.gold; ctx.font = `900 31px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(unit.glyph, x + 40, y + 53);
+  drawMiniature(ctx, unit, x + 40, y + 42, 60);
   ctx.textAlign = 'left'; ctx.fillStyle = '#342c22'; ctx.font = `900 17px ${FONT}`; ctx.fillText(unit.className.toUpperCase(), x + 78, y + 29);
   const ranks = { 'Banner Bearer': 'BEARER', 'Road Veteran': 'VETERAN', 'Ember Guard': 'EMBER', 'Standard Keeper': 'KEEPER', 'Ashen Champion': 'CHAMPION' };
   ctx.fillStyle = '#685840'; ctx.font = `700 13px ${FONT}`; ctx.fillText(`${ranks[unit.rank] ?? 'BEARER'} · LV ${unit.level}`, x + 78, y + 52);
@@ -244,12 +251,12 @@ export function drawTitle(ctx, state, howTo = false) {
     ctx.textAlign = 'left'; ctx.fillStyle = COLORS.text; ctx.font = `600 18px ${FONT}`;
     const lines = [
       'Select a hero, move across blue tiles, then strike.',
-      'Click an enemy to preview hit odds and damage.',
+      'Hover for odds. Click an enemy to strike.',
       '1–5 selects your class ability; Esc cancels.',
       'Space waits. E ends the active unit’s turn.',
       'Forest blocks arrows; high ground extends range.',
       'River costs two steps. Fire burns. Forts heal.',
-      'Chain the company’s powers to break the Legion.',
+      'Hold Shift to see enemy threats in red.',
     ];
     lines.forEach((line, index) => ctx.fillText(line, 454, 359 + index * 29));
     ctx.textAlign = 'center'; ctx.fillStyle = COLORS.gold; ctx.font = `800 17px ${FONT}`; ctx.fillText('CLICK OR PRESS ESC TO RETURN', 640, 559);
@@ -286,7 +293,9 @@ export function drawVictory(ctx, state, defeat = false) {
   ctx.fillText(defeat ? 'The banner falls, but the company can rise again.' : OBJECTIVES[state.mapIndex].title, 640, boxY + 136);
   if (!defeat) {
     ctx.fillStyle = COLORS.gold; ctx.font = `900 76px ${FONT}`; ctx.fillText('★'.repeat(state.stars || 3).split('').join('  '), 640, boxY + 227);
-    ctx.fillStyle = COLORS.muted; ctx.font = `700 17px ${FONT}`; ctx.fillText('ALL COMPANY MEMBERS WHO STAND · OBJECTIVE SECURED', 640, boxY + 255);
+    const conditions = ['Objective secured', '3+ standing  /  By round 7', '4+ standing  /  By round 4'];
+    ctx.fillStyle = COLORS.muted; ctx.font = '700 17px system-ui';
+    ctx.fillText(conditions[state.stars - 1] + (state.stars > 1 ? '  /  Objective secured' : ''), 640, boxY + 255);
     const stats = [
       [`${state.round}`, 'TURNS'],
       [`${state.units.filter((unit) => unit.faction === 'ally' && unit.alive).length}`, 'SURVIVORS'],
@@ -301,10 +310,10 @@ export function drawVictory(ctx, state, defeat = false) {
     });
     ctx.fillStyle = COLORS.gold; ctx.font = `800 19px ${FONT}`; ctx.fillText(`SPOILS  +${state.spoils} ✦`, 640, boxY + 425);
   }
-  ctx.fillStyle = defeat ? '#B0302A' : COLORS.gold; ctx.fillRect(462, boxY + (defeat ? 356 : 466), 356, 66);
+  ctx.fillStyle = defeat ? '#B0302A' : COLORS.gold; ctx.fillRect(462, boxY + (defeat ? 356 : 450), 356, 66);
   ctx.fillStyle = '#151719'; ctx.font = `900 22px ${FONT}`;
   const action = defeat ? 'RETRY BATTLE' : state.mapIndex < 2 ? 'CHOOSE CAMPAIGN UPGRADE' : 'RETURN TO CAMPAIGN';
-  ctx.fillText(action, 640, boxY + (defeat ? 399 : 507));
+  ctx.fillText(action, 640, boxY + (defeat ? 399 : 491));
   ctx.fillStyle = COLORS.muted; ctx.font = `700 15px ${FONT}`; ctx.fillText('CLICK TO CONTINUE  ·  ENTER', 640, boxY + (defeat ? 438 : 540));
   ctx.textAlign = 'left';
 }

@@ -11,7 +11,7 @@ export function movementCost(tile) {
   return 1;
 }
 
-export function pathCosts(unit, terrain, units = [], maxCost = unit.move) {
+export function pathCosts(unit, terrain, units = [], maxCost = unit.move - Number(!!unit.slowed)) {
   const blocked = new Set(units.filter((other) => other.alive && other.id !== unit.id).map((other) => `${other.x},${other.y}`));
   const costs = new Map([[`${unit.x},${unit.y}`, 0]]);
   const paths = new Map([[`${unit.x},${unit.y}`, [[unit.x, unit.y]]]]);
@@ -102,6 +102,33 @@ export function canAttack(attacker, target, terrain, options = {}) {
   if (options.line && !aligned) return { ok: false, reason: 'Line required' };
   if (attacker.className !== 'Lancer' && !lineOfSight(attacker, target, terrain)) return { ok: false, reason: 'Forest blocks line of sight' };
   return { ok: true, range: maxRange };
+}
+
+export function enemyThreats(terrain, units) {
+  const cells = new Set();
+  for (const enemy of units.filter(unit => unit.alive && unit.faction === 'enemy')) {
+    if (enemy.boss) {
+      if (enemy.telegraph) for (const cell of crossCells(...enemy.telegraph)) {
+        if (inside(...cell, terrain[0].length, terrain.length)) cells.add(cell.join(','));
+      }
+      continue;
+    }
+    const origins = pathCosts(enemy, terrain, units).costs;
+    origins.set([enemy.x, enemy.y].join(','), 0);
+    for (const key of origins.keys()) {
+      const [x, y] = key.split(',').map(Number);
+      const origin = { ...enemy, x, y };
+      const reach = enemy.range + 1;
+      for (let row = Math.max(0, y - reach); row <= Math.min(terrain.length - 1, y + reach); row++) {
+        for (let col = Math.max(0, x - reach); col <= Math.min(terrain[0].length - 1, x + reach); col++) {
+          if (!canAttack(origin, { x: col, y: row }, terrain).ok) continue;
+          const area = enemy.className === 'Brute' ? crossCells(col, row) : [[col, row]];
+          for (const cell of area) if (inside(...cell, terrain[0].length, terrain.length)) cells.add(cell.join(','));
+        }
+      }
+    }
+  }
+  return cells;
 }
 
 export function shoveLanding(attacker, target, terrain, units) {

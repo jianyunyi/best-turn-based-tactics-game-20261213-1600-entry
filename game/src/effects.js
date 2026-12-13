@@ -55,7 +55,13 @@ export function drawEffects(ctx, state) {
       const from = pointAt(effect.from, 0);
       const to = pointAt(effect.to, 1);
       ctx.globalAlpha = 1 - progress;
-      ctx.strokeStyle = '#EAF7FF'; ctx.lineWidth = 5; ctx.shadowColor = '#7CC8FF'; ctx.shadowBlur = 11;
+      if (effect.count > 1) {
+        ctx.save(); ctx.globalAlpha = 1;
+        ctx.fillStyle = COLORS.gold; ctx.fillRect(791, 100, 132, 34);
+        ctx.fillStyle = COLORS.panel; ctx.textAlign = 'center'; ctx.font = '900 19px system-ui';
+        ctx.fillText('CHAIN ×' + effect.count, 857, 124); ctx.restore();
+      }
+      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 7; ctx.shadowColor = '#7CC8FF'; ctx.shadowBlur = 11;
       ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(lerp(from.x, to.x, Math.max(progress, 0.8)), lerp(from.y, to.y, Math.max(progress, 0.8))); ctx.stroke();
       ctx.strokeStyle = '#7CC8FF'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(from.x, from.y + 5); ctx.lineTo(to.x, to.y + 5); ctx.stroke();
@@ -67,8 +73,8 @@ export function drawEffects(ctx, state) {
       ctx.beginPath(); ctx.arc(center.x, center.y, 18 + progress * 118, 0, Math.PI * 2); ctx.stroke();
     } else if (effect.kind === 'ward') {
       const center = tileCenter(effect.x, effect.y);
-      ctx.globalAlpha = (1 - progress) * 0.85;
-      ctx.strokeStyle = '#7CC8FF'; ctx.lineWidth = 3; ctx.fillStyle = 'rgba(63,169,245,.18)';
+      ctx.globalAlpha = Math.min(1, (1 - progress) * 2);
+      ctx.strokeStyle = '#7CC8FF'; ctx.lineWidth = 3; ctx.fillStyle = 'rgba(63,169,245,.35)';
       ctx.beginPath();
       for (let i = 0; i < 6; i += 1) {
         const angle = i * Math.PI / 3 + Math.PI / 6;
@@ -77,6 +83,15 @@ export function drawEffects(ctx, state) {
         i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
       }
       ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.clip(); ctx.strokeStyle = 'rgba(214,244,255,.35)'; ctx.lineWidth = 1;
+      for (let row = -3; row <= 3; row++) for (let col = -3; col <= 3; col++) {
+        ctx.beginPath();
+        for (let corner = 0; corner < 6; corner++) {
+          const angle = (corner + 0.5) * Math.PI / 3;
+          ctx.lineTo(center.x + (col + (row % 2) / 2) * 14 + 8 * Math.cos(angle), center.y + row * 12 + 8 * Math.sin(angle));
+        }
+        ctx.closePath(); ctx.stroke();
+      }
     } else if (effect.kind === 'slam' || effect.kind === 'telegraph') {
       const center = tileCenter(effect.x, effect.y);
       ctx.globalAlpha = effect.kind === 'slam' ? 1 - progress : 0.75;

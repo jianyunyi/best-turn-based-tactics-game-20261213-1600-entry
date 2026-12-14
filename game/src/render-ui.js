@@ -1,5 +1,6 @@
 import { CLASS_STATS, COLORS, FONT, HEROES, OBJECTIVES, VIEW } from './config.js';
 import { abilityName } from './units.js';
+import { blastCells, shaken } from './rules.js';
 import { drawBoardBase } from './render-board.js';
 import { drawMiniature, drawUnit } from './render-units.js';
 
@@ -79,6 +80,7 @@ function drawPreview(ctx, state) {
     return;
   }
   const target = preview.target;
+  portrait(ctx,target,x+218,y+43,48);
   const defender = target.className === 'Warlord' ? 'ASHEN WARLORD' : target.className.toUpperCase();
   ctx.fillStyle = COLORS.muted; ctx.font = `700 15px ${FONT}`; ctx.fillText(defender, x + 16, y + 61);
   ctx.fillStyle = COLORS.text; ctx.font = `700 18px ${FONT}`; ctx.fillText(`HP ${target.hp} / ${target.maxHp}`, x + 16, y + 84);
@@ -86,15 +88,28 @@ function drawPreview(ctx, state) {
   ctx.fillStyle = '#E04A3A'; ctx.fillRect(x + 17, y + 97, (w - 34) * Math.max(0, target.hp / target.maxHp), 6);
   ctx.fillStyle = COLORS.muted; ctx.font = `800 13px ${FONT}`; ctx.fillText('HIT CHANCE', x + 16, y + 139);
   ctx.fillStyle = COLORS.gold; ctx.font = `900 46px ${FONT}`; ctx.fillText(`${preview.chance}%`, x + 15, y + 180);
-  ctx.fillStyle = COLORS.muted; ctx.font = `800 13px ${FONT}`; ctx.fillText('DAMAGE', x + 154, y + 139);
+  ctx.fillStyle = COLORS.muted; ctx.font = `800 13px ${FONT}`; ctx.fillText('BASE DMG', x + 154, y + 139);
   ctx.fillStyle = COLORS.text; ctx.font = `900 46px ${FONT}`; ctx.fillText(`${preview.damage}`, x + 154, y + 180);
   ctx.fillStyle = COLORS.muted; ctx.font = `700 16px ${FONT}`; ctx.fillText(`CRIT ${preview.crit}%`, x + 16, y + 207);
+  if (preview.crit) {
+    ctx.fillStyle = COLORS.gold; ctx.fillText('×1.5  →  ' + Math.round(preview.damage*1.5),x+154,y+207);
+  }
   ctx.fillStyle = COLORS.gold; ctx.fillRect(x + 16, y + 224, w - 32, 1);
   ctx.fillStyle = COLORS.text; ctx.font = `800 15px ${FONT}`; ctx.fillText('MODIFIERS', x + 16, y + 250);
-  const reasons = preview.reasons.slice(0, 3);
+  const reasons = preview.reasons;
+  if (reasons.length <= 1) {
+    const terrainKey = [['Wood','#548c3b'],['High',COLORS.highTop],['River',COLORS.ripple],['Fort',COLORS.fort],['Ash','#a35636']];
+    ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center';
+    terrainKey.forEach(([label,color],index) => {
+      const center = x+39+index*50;
+      ctx.fillStyle = color; ctx.fillRect(center-10,y+285,20,16);
+      ctx.fillStyle = COLORS.text; ctx.fillText(label,center,y+319);
+    });
+    ctx.textAlign = 'left';
+  }
   if (!reasons.length) {
     ctx.fillStyle = COLORS.muted; ctx.font = `600 17px ${FONT}`; ctx.fillText('Clear shot', x + 17, y + 278);
-  } else reasons.forEach((reason, index) => reasonRow(ctx, reason.label, reason.value, x + 17, y + 278 + index * 24));
+  } else reasons.forEach((reason, index) => reasonRow(ctx, reason.label.toUpperCase(), reason.value, x + 17, y + 272 + index * Math.min(24, 59/Math.max(1,reasons.length-1))));
   if (preview.counter) {
     const { reason, damage, chance } = preview.counter;
     ctx.fillStyle = COLORS.moveEdge; ctx.font = '700 15px system-ui'; ctx.textAlign = 'left';
@@ -111,16 +126,34 @@ function drawPreview(ctx, state) {
 }
 
 function drawUnitCard(ctx, state) {
-  const x = 960; const y = 500; const w = 280; const h = 164;
-  panel(ctx, x, y, w, h, 'SELECTED COMPANY');
+  const x = 960; const y = 490; const w = 280; const h = 174;
   const unit = state.units.find((entry) => entry.id === state.selectedId) ?? state.units.find((entry) => entry.id === state.activeId);
   if (!unit) return;
+  panel(ctx,x,y,w,h,abilityName(unit).toUpperCase());
+  const mage = unit.className === 'Ash Mage';
+  if (mage) {
+    ctx.save(); ctx.translate(x+245,y+20);
+    ctx.fillStyle = '#ff6029'; ctx.fill(new Path2D('M-11 1 L-9 -8 L-5 -2 L0 -16 Q19 2 6 12 Q-8 18 -11 1'));
+    ctx.fillStyle = '#ffdc64'; ctx.fill(new Path2D('M0 -5 Q12 11 0 12 Q-9 10 0 -5')); ctx.restore();
+  }
   portrait(ctx, unit, x + 14, y + 48, 48);
   ctx.textAlign = 'left';
   ctx.fillStyle = COLORS.text; ctx.font = `900 19px ${FONT}`; ctx.fillText(unit.className.toUpperCase(), x + 74, y + 65);
   ctx.fillStyle = COLORS.muted; ctx.font = `700 15px ${FONT}`; ctx.fillText(`${unit.hp}/${unit.maxHp} HP  ·  ATK ${unit.atk}`, x + 74, y + 88);
-  ctx.fillStyle = COLORS.gold; ctx.font = `800 16px ${FONT}`; ctx.fillText(abilityName(unit).toUpperCase(), x + 14, y + 123);
-  ctx.fillStyle = COLORS.muted; ctx.font = `600 14px ${FONT}`; ctx.fillText(`MOVE ${unit.move}  ·  RANGE ${unit.range}`, x + 14, y + 148);
+  const high = state.terrain[unit.y][unit.x].type === 'high';
+  const range = unit.range + Number(high && (mage || unit.className === 'Ranger'));
+  const cells = blastCells(0,0,unit.tier > 1 ? 2 : 1);
+  if (mage) for (let row=-2; row<=2; row++) for (let col=-2; col<=2; col++) {
+    ctx.fillStyle = cells.some(([dx,dy]) => dx === col && dy === row) ? col || row ? '#ff7745' : '#ffdc64' : '#3d4654';
+    ctx.fillRect(x+221+col*9+18,y+70+row*9,7,7);
+  }
+  ctx.fillStyle = COLORS.moveEdge; ctx.font = 'bold 15px system-ui';
+  const cooldown = state.round < unit.readyRound ? 'Ready R' + unit.readyRound : '2R CD';
+  ctx.fillText('Range ' + range + (mage ? ' · ' + cells.length + ' tiles · ' + cooldown : ' · Move ' + unit.move + (unit.acted ? ' · Used' : ' · Ready')),x+14,y+117);
+  ctx.fillStyle = COLORS.muted; ctx.font = 'bold 14px system-ui';
+  ctx.fillText(shaken(unit) ? '! SHAKEN' : 'NEXT',x+13,y+153);
+  const next = state.order.slice(state.orderIndex+1).map(id => state.units.find(actor => actor.alive && actor.id === id)).filter(Boolean).slice(0,6);
+  next.forEach((actor,index) => portrait(ctx,actor,x+74+index*33,y+128,32));
 }
 
 export function drawBattleUI(ctx, state) {
@@ -263,6 +296,10 @@ export function drawCampaign(ctx, state) {
   ctx.textAlign = 'left';
   ctx.fillStyle = '#766447'; ctx.font = `700 14px ${FONT}`;
   ctx.fillText(state.upgradeChoice ? 'Doctrine chosen. Deploy to continue the march.  ·  Mouse / keyboard ready.' : 'Choose a doctrine after your first victory.  ·  Mouse / keyboard ready.', 54, 642);
+  if (state.campaignCleared < 3) {
+    ctx.fillStyle = '#594022'; ctx.font = `800 16px ${FONT}`;
+    ctx.fillText('NEXT VICTORY  —  45 base spoils  ·  +6 per survivor  ·  +3 per kill  ·  Speed bonus', 54, 675);
+  }
 }
 
 function drawTitleBackdrop(ctx) {

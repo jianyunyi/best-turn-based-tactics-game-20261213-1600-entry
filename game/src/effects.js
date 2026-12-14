@@ -57,9 +57,12 @@ export function drawEffects(ctx, state) {
       ctx.globalAlpha = 1 - progress;
       if (effect.count > 1) {
         ctx.save(); ctx.globalAlpha = 1;
-        ctx.fillStyle = COLORS.gold; ctx.fillRect(791, 100, 132, 34);
+        const boss = state.units.find(unit => unit.boss && unit.x === effect.to[0] && unit.y === effect.to[1]);
+        const badgeX = boss ? to.x + 32 : 857;
+        const badgeY = boss ? Math.max(100,to.y - 103) : 100;
+        ctx.fillStyle = COLORS.gold; ctx.fillRect(badgeX-66,badgeY,132,32);
         ctx.fillStyle = COLORS.panel; ctx.textAlign = 'center'; ctx.font = '900 19px system-ui';
-        ctx.fillText('CHAIN ×' + effect.count, 857, 124); ctx.restore();
+        ctx.fillText('CHAIN ×' + effect.count, badgeX, badgeY+23); ctx.restore();
       }
       ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 7; ctx.shadowColor = '#7CC8FF'; ctx.shadowBlur = 11;
       ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(lerp(from.x, to.x, Math.max(progress, 0.8)), lerp(from.y, to.y, Math.max(progress, 0.8))); ctx.stroke();
@@ -137,7 +140,7 @@ export function drawEffects(ctx, state) {
   }
   for (const floater of state.floaters) {
     const center = tileCenter(floater.x, floater.y);
-    const rise = Math.min(22, floater.age * 28);
+    const rise = Math.min(22, floater.age * 28) + (floater.kind === 'crit' ? 32 : 0);
     ctx.save(); ctx.globalAlpha = Math.min(1, 2 - 2*floater.age/floater.duration);
     ctx.font = `900 ${floater.kind === 'damage' ? 34 : floater.kind === 'spell' ? 35 : floater.kind === 'crit' ? 30 : floater.kind === 'miss' ? 22 : 26}px system-ui`;
     ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = '#17191d';

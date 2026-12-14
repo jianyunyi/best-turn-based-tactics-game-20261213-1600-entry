@@ -8,6 +8,17 @@
 
 Forest cover bends arrows. High ground stretches a bow. Rivers slow boots, forts mend wounds, and a mage's Cinderburst leaves scorched earth that taxes every step after. Units act in initiative order — friend and foe interleaved — so positioning is a promise you make to the next three turns, not just this one.
 
+## Field rules
+
+| System | What changes the fight |
+| --- | --- |
+| Flanking | Stand adjacent on opposite sides of the target for +15 percentage points to hit and +2 damage. |
+| Morale | **! Shaken** costs 10 points of accuracy below 30% HP or through the next activation after a comrade falls. The penalties never stack. |
+| Boss phases | The 2×2 Warlord enrages below half health. Slam damage rises from 10 to 15. |
+| Telegraphs | A red cross warns of the next slam. Toggle enemy reach with T or hold Shift. |
+| Doctrines | Choose movement, maximum HP or stronger skills after a victory. |
+| Terrain | Forest and fort give cover. Heights improve aim and range. Rivers and ash slow movement. Cinderburst recharges in two rounds. |
+
 ## The company
 
 | Bearer | Signature | Combo |

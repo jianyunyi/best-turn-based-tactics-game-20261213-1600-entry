@@ -6,43 +6,47 @@ const tileRect = (x, y) => ({ x: boardX + x * tile, y: boardY + y * tile, w: til
 
 function seededNoise(x, y, amount) { return ((x * 17 + y * 31 + x * y * 7) % amount) / amount; }
 
-function drawGrass(ctx, x, y, variant) {
-  const colors = COLORS.grass;
-  ctx.fillStyle = colors[variant % colors.length];
-  ctx.fillRect(x, y, tile, tile);
-  ctx.fillStyle = 'rgba(231,227,178,.12)';
-  for (let index = 0; index < 5; index += 1) {
-    const px = x + 8 + ((index * 19 + variant * 11) % 48);
-    const py = y + 8 + ((index * 13 + variant * 7) % 48);
-    ctx.fillRect(px, py, 2, 4);
+function drawGrass(ctx, x, y) {
+  const seed = ((x * 71 + y * 301 + x*y) >>> 6) % 997;
+  ctx.fillStyle = ['#658946','#608342','#638746','#688b49'][seed%4];
+  ctx.fillRect(x,y,tile,tile);
+  for (let patch=0; patch<8; patch++) {
+    const left = x+11+(seed*13+patch*29)%42, top = y+8+(seed*7+patch*17)%48;
+    ctx.fillStyle = patch%2 ? '#d9db7230' : '#2c552b35';
+    ctx.beginPath(); ctx.ellipse(left,top,10,4,-.2,0,Math.PI*2); ctx.fill();
+    if (patch%2) continue;
+    ctx.strokeStyle = patch%4 ? '#93b75c' : '#426533'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (const blade of [-1,0,1]) { ctx.moveTo(left+blade,top); ctx.lineTo(left+blade*4,top-6+Math.abs(blade)*2); }
+    ctx.stroke();
   }
-  ctx.strokeStyle = 'rgba(0,0,0,.08)';
-  ctx.beginPath();
-  ctx.moveTo(x + 8, y + 48 + variant % 5);
-  ctx.lineTo(x + 26, y + 45 + variant % 4);
-  ctx.stroke();
+  if (y === boardY + 4*tile) {
+    ctx.save(); ctx.beginPath(); ctx.rect(x,y,tile,tile); ctx.clip();
+    const trail = new Path2D();
+    for (let step=0; step<=64; step+=4) trail.lineTo(x+step,y+32+11*Math.sin((x+step)/67));
+    for (const [width,color] of [[36,'#63533166'],[30,'#ab905a'],[20,'#c3a267']]) {
+      ctx.lineWidth = width; ctx.strokeStyle = color; ctx.stroke(trail);
+    }
+    for (let mark=0; mark<12; mark++) {
+      const pos = x+(seed+mark*37)%64;
+      ctx.fillStyle = mark%2 ? '#896c42' : '#e2be7f'; ctx.fillRect(pos,y+20+11*Math.sin(pos/67)+(seed+mark*17)%24,5,2);
+    }
+    ctx.restore();
+  }
 }
 
 function drawForest(ctx, x, y) {
-  drawGrass(ctx, x, y, 1);
-  ctx.fillStyle = '#24452f';
-  ctx.beginPath();
-  ctx.ellipse(x + 33, y + 41, 23, 14, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = COLORS.canopy;
-  ctx.beginPath();
-  ctx.arc(x + 25, y + 28, 17, 0, Math.PI * 2);
-  ctx.arc(x + 42, y + 25, 15, 0, Math.PI * 2);
-  ctx.arc(x + 33, y + 17, 15, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(205,232,160,.24)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(x + 29, y + 21, 8, 3.7, 5.6);
-  ctx.stroke();
-  ctx.fillStyle = '#c5d6a1';
-  ctx.font = 'bold 13px system-ui';
-  ctx.fillText('⬡', x + 46, y + 56);
+  drawGrass(ctx,x,y);
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle = '#132b21a6'; ctx.beginPath(); ctx.ellipse(35,46,28,12,0,0,Math.PI*2); ctx.fill();
+  for (const [left,top] of [[42,20],[18,24],[35,33]]) {
+    ctx.fillStyle = '#452e20'; ctx.fillRect(left-4,top+4,9,20);
+    ctx.fillStyle = '#af8046'; ctx.fillRect(left-3,top+7,3,15);
+    for (const [dx,dy,radius,color] of [[1,3,17,'#183e2a'],[0,0,16,'#285a31'],[-5,-4,11,'#407838'],[6,-5,8,'#396d35'],[-6,-9,6,'#639745'],[-10,-10,3,'#9ebf5f']]) {
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(left+dx,top+dy,radius,0,Math.PI*2); ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 
 function drawHigh(ctx, x, y) {
@@ -51,7 +55,7 @@ function drawHigh(ctx, x, y) {
   ctx.fillStyle = '#423326'; ctx.fillRect(x+5,y+43,56,18);
   ctx.fillStyle = '#78502e';
   for (let step=0; step<5; step++) ctx.fillRect(x+7+step*11, y+40, 9, 19-step%2*3);
-  ctx.fillStyle = COLORS.high;
+  ctx.fillStyle = '#5a4a34';
   ctx.beginPath();
   ctx.moveTo(x + 3, y + 18);
   ctx.lineTo(x + 16, y + 6);
@@ -72,17 +76,19 @@ function drawHigh(ctx, x, y) {
   ctx.lineTo(x + 11, y + 47);
   ctx.closePath();
   ctx.fill();
-  ctx.restore(); ctx.strokeStyle = '#fce2a4';
+  ctx.restore(); ctx.strokeStyle = '#362d24'; ctx.lineWidth = 2;
+  ctx.save(); ctx.translate(x,y); ctx.stroke(new Path2D('M20 44 l3 5 -2 6 M42 45 l-3 5 2 6 M55 27 l4 4')); ctx.restore();
+  ctx.strokeStyle = '#fce2a4';
   ctx.beginPath();
   ctx.moveTo(x + 13, y + 20);
   ctx.lineTo(x + 45, y + 21);
   ctx.stroke();
 }
 
-function drawRiver(ctx, x, y, gx, gy) {
-  ctx.fillStyle = COLORS.river;
+function drawRiver(ctx, x, y, gx, gy, terrain) {
+  ctx.fillStyle = '#2d6e9e';
   ctx.fillRect(x, y, tile, tile);
-  ctx.strokeStyle = COLORS.ripple;
+  ctx.strokeStyle = '#5fa3cf';
   ctx.lineWidth = 2;
   for (let line = 0; line < 3; line += 1) {
     const offset = (gx * 7 + gy * 3 + line * 17) % 21;
@@ -93,6 +99,13 @@ function drawRiver(ctx, x, y, gx, gy) {
   }
   ctx.fillStyle = 'rgba(242,239,214,.22)';
   ctx.fillRect(x + 8, y + 50, 13, 2);
+  for (const [dx,dy,angle] of [[0,-1,0],[1,0,1],[0,1,2],[-1,0,3]]) {
+    if (!terrain?.[gy+dy]?.[gx+dx] || terrain[gy+dy][gx+dx].type === 'river') continue;
+    ctx.save(); ctx.translate(x+32,y+32); ctx.rotate(angle*Math.PI/2);
+    ctx.fillStyle = '#795d3b'; ctx.fillRect(-32,-32,64,4);
+    ctx.strokeStyle = '#a9ede1'; ctx.stroke(new Path2D('M-32 -27 Q-18 -23 0 -28 T32 -27'));
+    ctx.restore();
+  }
 }
 
 function drawFort(ctx, x, y) {
@@ -116,12 +129,25 @@ function drawFort(ctx, x, y) {
   ctx.fillStyle = COLORS.heal;
   ctx.fillRect(x + 44, y + 44, 3, 11);
   ctx.fillRect(x + 40, y + 48, 11, 3);
+  for (let block=0; block<4; block++) {
+    ctx.fillStyle = '#464550'; ctx.fillRect(x+3+block*15,y+4,12,12);
+    ctx.fillStyle = '#bcb8a8'; ctx.fillRect(x+3+block*15,y+3,11,9);
+  }
+  ctx.fillStyle = '#504035'; ctx.fillRect(x+9,y+21,3,26);
+  ctx.fillStyle = '#f7c95b'; ctx.fillRect(x+12,y+21,13,9);
 }
 
 function drawFire(ctx, x, y, gx, gy, scorched = false) {
   ctx.fillStyle = scorched ? COLORS.ash : '#48352d';
   ctx.fillRect(x, y, tile, tile);
   if (scorched) {
+    ctx.save(); ctx.translate(x+32,y+32);
+    for (let ray=0; ray<7; ray++) {
+      ctx.rotate(.9); ctx.lineWidth = 3; ctx.strokeStyle = '#1f191b';
+      ctx.stroke(new Path2D('M0 0 L5 12 L1 18 L7 30 M5 12 L13 14'));
+      ctx.strokeStyle = '#c8501e99'; ctx.lineWidth = 1.5; ctx.stroke(new Path2D('M0 0 L5 12 L1 18'));
+    }
+    ctx.restore();
     for (let mark = 0; mark < 18; mark++) {
       ctx.fillStyle = mark % 5 ? '#74645d' : COLORS.emberRed;
       ctx.fillRect(x + 5 + seededNoise(gx + mark, gy, 49) * 49, y + 5 + seededNoise(gy + mark, gx, 53) * 53, 5, 2);
@@ -157,20 +183,19 @@ function drawBanner(ctx, x, y) {
   ctx.save(); ctx.font = 'bold 19px system-ui'; ctx.textAlign = 'center'; ctx.fillText('✦',x+35,y+28); ctx.restore();
 }
 
-export function drawTile(ctx, tileData, gx, gy, softGrid = false) {
+export function drawTile(ctx, tileData, gx, gy, terrain) {
   const { x, y } = tileRect(gx, gy);
   if (tileData.type === 'forest') drawForest(ctx, x, y);
   else if (tileData.type === 'high') drawHigh(ctx, x, y);
-  else if (tileData.type === 'river') drawRiver(ctx, x, y, gx, gy);
+  else if (tileData.type === 'river') drawRiver(ctx, x, y, gx, gy, terrain);
   else if (tileData.type === 'fort') drawFort(ctx, x, y);
   else if (tileData.type === 'fire' || tileData.type === 'ash') drawFire(ctx, x, y, gx, gy, tileData.type === 'ash');
   else if (tileData.type === 'banner') drawBanner(ctx, x, y);
-  else drawGrass(ctx, x, y, tileData.variant ?? ((gx + gy) % 3));
-  ctx.strokeStyle = softGrid ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.28)';
+  else drawGrass(ctx, x, y);
+  ctx.strokeStyle = 'rgba(0,0,0,.18)';
   ctx.lineWidth = 1;
   ctx.strokeRect(x + 0.5, y + 0.5, tile - 1, tile - 1);
-  if (softGrid) return;
-  ctx.strokeStyle = 'rgba(255,255,255,.06)';
+  ctx.strokeStyle = 'rgba(255,255,255,.08)';
   ctx.strokeRect(x + 1.5, y + 1.5, tile - 3, tile - 3);
 }
 
@@ -179,7 +204,10 @@ export function drawBoardBase(ctx, state) {
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
   ctx.fillStyle = '#252930';
   ctx.fillRect(boardX - 8, boardY - 8, cols * tile + 16, rows * tile + 16);
-  for (let y = 0; y < rows; y += 1) for (let x = 0; x < cols; x += 1) drawTile(ctx, state.terrain[y][x], x, y, state.coverCrit);
+  for (let y = 0; y < rows; y += 1) for (let x = 0; x < cols; x += 1) drawTile(ctx, state.terrain[y][x], x, y, state.terrain);
+  const light = ctx.createRadialGradient(330,220,10,488,376,542);
+  light.addColorStop(0,'#ffde782b'); light.addColorStop(.62,'#ffdb7604'); light.addColorStop(1,'#11152065');
+  ctx.fillStyle = light; ctx.fillRect(boardX,boardY,cols*tile,rows*tile);
   for (let index = 0; index < 85; index++) {
     const drift = state.anim * (7 + index % 9);
     ctx.fillStyle = index % 3 ? '#fff6c28c' : '#ffa332';
@@ -212,7 +240,8 @@ export function drawOverlays(ctx, state) {
     ctx.save();
     ctx.strokeStyle = 'rgba(198,133,255,.56)'; ctx.lineWidth = 2;
     ctx.beginPath();
-    for (const key of enemyThreats(state.terrain, state.units)) {
+    const threats = enemyThreats(state.terrain,state.units);
+    for (const key of threats) {
       const point = tileRect(...key.split(',').map(Number));
       for (let step = 8; step < tile * 2; step += 16) {
         const low = Math.max(0, step - tile), high = Math.min(tile, step);
@@ -220,12 +249,18 @@ export function drawOverlays(ctx, state) {
       }
     }
     ctx.stroke(); ctx.restore();
+    for (const unit of state.units) {
+      if (!unit.alive || unit.faction !== 'ally' || !threats.has([unit.x,unit.y].join(','))) continue;
+      const center = tileCenter(unit.x,unit.y);
+      ctx.strokeStyle = '#ff4a3a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(center.x,center.y+20,27,10,0,0,Math.PI*2); ctx.stroke();
+    }
   }
   for (const key of state.reachable.keys()) {
     const [x, y] = key.split(',').map(Number);
     const point = tileRect(x,y);
-    ctx.fillStyle = '#06265a65'; ctx.fillRect(point.x,point.y,tile,tile);
-    drawOverlayCell(ctx, x, y, COLORS.move, '#8eddff', state.mode === 'ability' ? 0.25 : 0.32, state.reachable, 3);
+    drawOverlayCell(ctx, x, y, '#4aa3ff', '#8addff', state.mode === 'ability' ? .08 : .15, state.reachable, 2);
+    ctx.fillStyle = '#cceeffaa'; ctx.fillRect(point.x+30,point.y+30,4,4);
   }
   if (state.mode === 'ability' && state.selectedId) {
     const selected = state.units.find((unit) => unit.id === state.selectedId);

@@ -15,7 +15,7 @@ export function previewAgainst(state, attacker, target, ability = false) {
   if (ability && attacker.className === 'Ranger') options = { damageBonus: attacker.atk + 2 + (attacker.tier > 1 ? 2 : 0) };
   if (ability && attacker.className === 'Lancer') options = { damageBonus: 1 + (attacker.tier > 1 ? 2 : 0), bonus: 5, bonusLabel: 'Spear rush' };
   if (ability && attacker.className === 'Ranger') options.critChance = 0;
-  const preview = damagePreview(attacker, target, state.terrain, options);
+  const preview = damagePreview(attacker, target, state.terrain, { ...options, units: state.units });
   const landing = ability && attacker.className === 'Lancer' ? shoveLanding(attacker, target, state.terrain, state.units) : null;
   const counter = counterPreview(state, attacker, target, ability);
   return { target, ...preview, landing, counter, ability: ability ? abilityName(attacker) : 'Strike' };
@@ -25,12 +25,12 @@ function counterPreview(state, attacker, defender, ability) {
   const check = canAttack(defender, attacker, state.terrain);
   if (!check.ok) return { reason: check.reason.startsWith('Forest') ? 'blocked' : 'out of range' };
   if (ability || defender.boss) return { reason: 'no reaction' };
-  const reply = damagePreview(defender, attacker, state.terrain);
+  const reply = damagePreview(defender, attacker, state.terrain, { units: state.units });
   return { chance: reply.chance, damage: attacker.shield ? 0 : reply.damage + (attacker.marked ? 2 : 0) };
 }
 
 function rollHit(state, attacker, target, options = {}) {
-  const preview = damagePreview(attacker, target, state.terrain, options);
+  const preview = damagePreview(attacker, target, state.terrain, { ...options, units: state.units });
   const roll = state.random() * 100;
   if (roll >= preview.chance) {
     addFloater(state, target.x, target.y, `MISS — ${preview.reasons[0]?.label.toLowerCase() ?? 'cover'}`, COLORS.red, 'miss');
@@ -40,7 +40,7 @@ function rollHit(state, attacker, target, options = {}) {
   const critical = state.random() < preview.crit / 100;
   const damage = Math.max(1, Math.round(preview.damage * (critical ? 1.5 : 1)));
   applyDamage(state, target, damage, { critical, burn: options.burn });
-  if (critical) { state.shake = 0.18; addFloater(state, target.x, target.y, 'CRITICAL', COLORS.crit, 'crit'); }
+  if (critical) { state.shake = 0.18; addFloater(state, target.x, target.y, 'CRIT ' + damage, COLORS.crit, 'crit'); }
   return { hit: true, preview, critical };
 }
 
@@ -95,8 +95,10 @@ export function useAbility(state, actor, x, y) {
     addFloater(state, actor.x, actor.y, `PIERCE ×${hits.length}`, COLORS.gold);
     recordJournal(state, 'ability', `Piercing Shot passes through ${hits.length} Legion unit${hits.length === 1 ? '' : 's'}.`, actor.id);
   } else if (name === 'Ash Mage') {
+    if (state.round < actor.readyRound) return false;
     const rangeBonus = state.terrain[actor.y]?.[actor.x]?.type === 'high' ? 1 : 0;
     if (manhattan(actor, { x, y }) > actor.range + rangeBonus) return false;
+    actor.readyRound = state.round + 2;
     const radius = actor.tier > 1 ? 2 : 1;
     const cells = blastCells(x, y, radius).filter(([cx, cy]) => cx >= 0 && cy >= 0 && cx < 14 && cy < 9);
     const victims = state.units.filter(unit => unit.alive && unit.faction !== actor.faction &&

@@ -220,6 +220,10 @@ export function bindInput(canvas, state) {
       if (!actor) return;
       const classIndex = ['Lancer', 'Ranger', 'Ash Mage', 'Shieldbearer', 'Field Medic'].indexOf(actor.className) + 1;
       if (Number(event.code.slice(-1)) !== classIndex) return;
+      if (state.round < actor.readyRound) {
+        addFloater(state,actor.x,actor.y,'READY ROUND ' + actor.readyRound,'#ffce5c');
+        return;
+      }
       if (actor.className === 'Shieldbearer') {
         if (useAbility(state, actor, actor.x, actor.y)) audio.heal();
       } else state.mode = state.mode === 'ability' ? 'select' : 'ability';

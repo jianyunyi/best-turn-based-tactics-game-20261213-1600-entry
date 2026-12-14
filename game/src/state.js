@@ -158,7 +158,10 @@ export function beginActivation(state) {
 
 export function finishActivation(state) {
   const actor = state.units.find((unit) => unit.id === state.activeId);
-  if (actor) actor.acted = true;
+  if (actor) {
+    actor.acted = true;
+    actor.lostAlly = false;
+  }
   state.orderIndex += 1;
   if (checkOutcome(state)) return;
   beginActivation(state);
@@ -223,6 +226,7 @@ export function applyDamage(state, target, damage, options = {}) {
   if (target.hp <= 0) {
     target.hp = 0;
     target.alive = false;
+    for (const survivor of livingUnits(state, target.faction)) survivor.lostAlly = true;
     if (target.faction === 'enemy') state.score.kills += 1;
     state.particles.push({ x: target.x, y: target.y, kind: 'ash', age: 0, duration: 1.2 });
     recordJournal(state, 'damage', `${target.className} falls into ash.`, target.id);

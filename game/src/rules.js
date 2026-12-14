@@ -64,11 +64,31 @@ export function lineOfSight(a, b, terrain) {
   return true;
 }
 
+export const shaken = unit => unit.hp < unit.maxHp * .3 || !!unit.lostAlly;
+
+export function flanking(attacker, target, units = []) {
+  const width = target.boss ? 2 : 1;
+  return footprint(attacker).some(([col, row]) => CARDINALS.some(([dx, dy]) => {
+    if (!occupant([target], col + dx, row + dy)) return false;
+    const ally = occupant(units, col + dx * (width + 1), row + dy * (width + 1));
+    return ally && ally.id !== attacker.id && ally.faction === attacker.faction;
+  }));
+}
+
 export function hitChance(attacker, target, terrain, options = {}) {
   let chance = options.base ?? 75;
   const targetTile = tileAt(terrain, target.x, target.y);
   const attackerTile = tileAt(terrain, attacker.x, attacker.y);
   const reasons = [];
+  const flank = flanking(attacker, target, options.units);
+  if (flank) {
+    chance += 15;
+    reasons.push({ label: 'FLANK · +2 DMG', value: 15 });
+  }
+  if (shaken(attacker)) {
+    chance -= 10;
+    reasons.push({ label: attacker.hp < attacker.maxHp * .3 ? 'SHAKEN · low HP' : 'SHAKEN · loss', value: -10 });
+  }
   if (targetTile.type === 'forest' || targetTile.type === 'fort') {
     chance -= 25;
     reasons.push({ label: targetTile.type === 'forest' ? 'Forest cover' : 'Fort cover', value: -25 });
@@ -89,12 +109,12 @@ export function hitChance(attacker, target, terrain, options = {}) {
     chance += options.bonus;
     reasons.push({ label: options.bonusLabel ?? 'Aim bonus', value: options.bonus });
   }
-  return { chance: Math.max(20, Math.min(95, chance)), reasons };
+  return { chance: Math.max(20, Math.min(95, chance)), reasons, flank };
 }
 
 export function damagePreview(attacker, target, terrain, options = {}) {
   const hit = hitChance(attacker, target, terrain, options);
-  const damage = Math.max(1, attacker.atk + (options.damageBonus ?? 0) - (target.shield > 0 ? 1 : 0));
+  const damage = Math.max(1, attacker.atk + (options.damageBonus ?? 0) + (hit.flank ? 2 : 0) - (target.shield > 0 ? 1 : 0));
   const critical = options.critChance ?? 10;
   return { ...hit, damage, crit: critical, expected: Math.round(damage * (hit.chance / 100) * (1 + critical / 100)) };
 }

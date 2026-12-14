@@ -8,9 +8,9 @@ const PAGES = [
     items: [
       ['MOVE', 'Blue tiles show affordable destinations. River costs two steps; units cannot pass through occupied tiles.'],
       ['STRIKE', 'After moving, click an enemy. Hover first to read hit chance, damage, critical odds and cover.'],
-      ['WAIT', 'Space ends this activation without attacking. E also ends the active hero’s action.'],
+      ['SHAKEN', '! means −10% hit below 30% HP or until your activation ends after an ally falls. Space or E waits.'],
       ['UNDO', 'U returns a moved hero to their starting tile until they attack or end the activation.'],
-      ['ORDER', 'Speed alternates the company and Legion. The gold-framed portrait is acting now.'],
+      ['FLANK', 'Stand on opposite sides of an enemy with an adjacent ally for +15% hit and +2 damage.'],
     ],
   },
   {
@@ -20,7 +20,7 @@ const PAGES = [
     items: [
       ['1 · LANCER', 'Shove pushes a foe away. A river or flame landing deals bonus damage; the spear can pierce its line.'],
       ['2 · RANGER', 'Piercing Shot travels along a row or column and can hit every foe in its path. High ground adds range.'],
-      ['3 · ASH MAGE', 'Cinderburst hits a 3×3 square. Fresh flames burn units and leave temporary scorched ground.'],
+      ['3 · ASH MAGE', 'Cinderburst hits a 3×3 square and recharges in two rounds. Fire leaves temporary ash.'],
       ['4 · SHIELDBEARER', 'Bulwark gives nearby allies a shield that blocks a hit and discourages enemy aim.'],
       ['5 · FIELD MEDIC', 'Mend is a range-two tonic: it restores health and clears burn or bleed on an ally.'],
     ],
@@ -58,7 +58,7 @@ const PAGES = [
       ['CINDERWOOD', `${OBJECTIVES[1].goal}. The banner is worth more than a clean fight.`],
       ['THRONE OF ASH', `${OBJECTIVES[2].goal}. The telegraphed slam is a chance to take the flank.`],
       ['DOCTRINES', 'Longer Stride improves movement, Hardened Line adds health, Ember Mastery raises skill tiers.'],
-      ['CONTROLS', 'T toggles threats. Hold Shift to peek. Esc cancels an ability. M toggles sound. H closes this manual.'],
+      ['CONTROLS', 'T toggles threat hatching. Hold Shift to peek. Esc cancels an ability. M toggles sound. H closes this manual.'],
     ],
   },
 ];

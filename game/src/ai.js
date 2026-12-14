@@ -55,7 +55,7 @@ function heroesThreaten(state, position, enemy) {
 }
 
 function attack(state, enemy, target) {
-  const preview = damagePreview(enemy, target, state.terrain);
+  const preview = damagePreview(enemy, target, state.terrain, { units: state.units });
   const hit = state.random() * 100 < preview.chance;
   state.effects.push({ kind: 'shot', from: [enemy.x, enemy.y], to: [target.x, target.y], age: 0, duration: 0.42, color: '#FF7A3D' });
   if (hit) applyDamage(state, target, preview.damage, { critical: state.random() < 0.1 });

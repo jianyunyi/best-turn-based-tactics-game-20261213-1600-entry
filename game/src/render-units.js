@@ -1,4 +1,5 @@
 import { COLORS, FONT, VIEW } from './config.js';
+import { enraged } from './rules.js';
 import { tileCenter } from './render-board.js';
 
 function strokeShape(ctx, color, width = 2) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; }
@@ -175,12 +176,61 @@ function drawSilhouette(ctx, unit, cx, cy, options = {}) {
   }
 }
 
+function drawWarlord(ctx, unit, state, x, y) {
+  ctx.save(); ctx.translate(x, y);
+  const rage = enraged(unit);
+  const plate = (color, points) => {
+    ctx.fillStyle = color; fillPoly(ctx, points); strokeShape(ctx, '#211526', 3); ctx.stroke();
+  };
+  ctx.fillStyle = '#220b14af'; ctx.beginPath(); ctx.ellipse(0,39,62,22,0,0,Math.PI*2); ctx.fill();
+  if (rage) {
+    ctx.shadowColor = '#ff3100'; ctx.shadowBlur = 16;
+    for (let index=0; index<32; index++) {
+      const angle = index*Math.PI/16;
+      const base = 56*Math.cos(angle), top = 40*Math.sin(angle)+8;
+      const height = 38 + 26*Math.sin(index*13.5 + state.anim*7);
+      ctx.fillStyle = index%2 ? '#ff4b08' : '#ffae19';
+      fillPoly(ctx, [[base-11,top],[base+10,top],[base*1.23,top-height],[base,top-13],[base-13,top-28]]);
+    }
+    ctx.shadowBlur = 0;
+  }
+  plate('#a32229',[[-36,-23],[36,-23],[48,48],[0,38],[-48,48]]);
+  for (const side of [-1,1]) {
+    ctx.save(); ctx.scale(side,1);
+    plate('#302439',[[4,12],[26,12],[36,44],[9,47]]);
+    plate('#574459',[[14,-23],[48,-31],[57,-3],[37,12],[13,1]]);
+    plate('#ffb644',[[19,-23],[49,-33],[51,-24],[22,-13]]);
+    plate('#ffe1a0',[[14,-25],[39,-42],[47,-62],[45,-32],[22,-11]]);
+    ctx.restore();
+  }
+  plate('#352b40',[[-32,-16],[32,-16],[24,24],[0,36],[-24,24]]);
+  plate('#ff7322',[[0,0],[11,15],[0,29],[-11,15]]);
+  plate('#160f21',[[-21,-36],[21,-36],[17,-7],[0,5],[-17,-7]]);
+  plate('#ffbc43',[[-21,-32],[-25,-56],[-10,-43],[0,-65],[10,-43],[25,-56],[21,-32]]);
+  ctx.fillStyle = '#ff5f1b'; fillPoly(ctx,[[-16,-24],[0,-19],[16,-24],[11,-15],[-11,-15]]);
+  ctx.textAlign = 'center'; ctx.font = '900 17px system-ui';
+  ctx.fillStyle = '#241322'; ctx.fillRect(-94,-107,188,36);
+  ctx.fillStyle = '#ffe1a0'; ctx.fillText('ASHEN WARLORD',0,-87);
+  ctx.fillStyle = '#ff4027'; ctx.fillRect(-90,-82,180*unit.hp/unit.maxHp,7);
+  if (rage) {
+    ctx.fillStyle = '#8d1b16'; ctx.fillRect(-58,42,116,25);
+    ctx.fillStyle = '#fff1ae'; ctx.fillText('ENRAGED',0,61);
+  }
+  ctx.restore();
+}
+
 export function drawUnit(ctx, unit, state, options = {}) {
   const { x, y } = tileCenter(unit.x, unit.y);
   ctx.save();
   if (options.alpha !== undefined) ctx.globalAlpha = options.alpha;
   if (unit.alive && unit.hp > 0) {
-    drawSilhouette(ctx, unit, x, y, options);
+    if (unit.boss) {
+      if (!options.ghost) drawWarlord(ctx, unit, state, x+32, y+32);
+      ctx.restore(); return;
+    }
+    ctx.save(); ctx.translate(x,y); ctx.scale(1.24,1.24); ctx.translate(-x,-y);
+    ctx.shadowColor = '#10101cbb'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 3;
+    drawSilhouette(ctx, unit, x, y, options); ctx.restore();
     if (!options.ghost && state.terrain[unit.y][unit.x].type === 'high') {
       ctx.strokeStyle = '#FFF0AC'; ctx.lineWidth = 2.5;
       for (const offset of [0, 6]) {
@@ -199,7 +249,12 @@ export function drawUnit(ctx, unit, state, options = {}) {
   } else if (!options.ghost) {
     ctx.fillStyle = 'rgba(28,24,25,.72)';
     ctx.beginPath(); ctx.ellipse(x, y + 18, 22, 8, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#a5845d'; ctx.font = `bold 14px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('ASH', x, y + 22);
+    for (let index=0; index<6; index++) {
+      ctx.fillStyle = ['#433b40','#8d8081','#584644'][index%3];
+      const left = x-22+index*7;
+      fillPoly(ctx,[[left,y+18],[left+5,y+6+index%3*4],[left+13,y+19]]);
+    }
+    ctx.fillStyle = '#d3c4ab'; ctx.translate(x,y+10); ctx.rotate(-.52); ctx.fillRect(-16,-4,32,5); ctx.fillRect(-10,-10,4,17);
   }
   ctx.restore();
 }
@@ -241,6 +296,49 @@ export function unitAtPoint(point) {
   const gy = Math.floor((point.y - VIEW.boardY) / VIEW.tile);
   if (gx < 0 || gy < 0 || gx >= VIEW.cols || gy >= VIEW.rows) return null;
   return { x: gx, y: gy };
+}
+
+export function drawCoverImpact(ctx, state) {
+  const target = state.preview.target;
+  const center = tileCenter(target.x, target.y);
+  const layer = document.createElement('canvas');
+  layer.width = layer.height = 256;
+  const mask = layer.getContext('2d');
+  const enemies = state.units.filter(unit => unit.faction === 'enemy' && Math.max(Math.abs(unit.x - target.x), Math.abs(unit.y - target.y)) <= 1);
+  for (const unit of enemies) {
+    const point = tileCenter(unit.x, unit.y);
+    mask.save();
+    mask.translate(128 + point.x - center.x, 128 + point.y - center.y);
+    mask.scale(1.24, 1.24);
+    drawSilhouette(mask, unit, 0, 0);
+    mask.restore();
+  }
+  mask.globalCompositeOperation = 'source-in';
+  mask.fillStyle = '#FF3B2F';
+  mask.fillRect(0, 0, 256, 256);
+  for (let angle = 0; angle < 2 * Math.PI; angle += Math.PI / 4) {
+    ctx.drawImage(layer, center.x - 128 + 2 * Math.cos(angle), center.y - 128 + 2 * Math.sin(angle));
+  }
+  for (const unit of enemies) drawUnit(ctx, unit, state);
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#1A0A06';
+  ctx.lineWidth = 8;
+  ctx.textAlign = 'center';
+  ctx.font = `900 68px ${FONT}`;
+  ctx.fillStyle = '#FFD23F';
+  ctx.strokeText(state.coverCrit, center.x, center.y - 134);
+  ctx.fillText(state.coverCrit, center.x, center.y - 134);
+  const gold = ctx.createLinearGradient(0, 99, 0, 126);
+  gold.addColorStop(0, '#FFE7A8');
+  gold.addColorStop(1, '#C8862E');
+  ctx.fillStyle = gold;
+  ctx.font = 'bold 34px Georgia, serif';
+  ctx.lineWidth = 5;
+  ctx.textAlign = 'left';
+  ctx.strokeText('ASHEN BANNER', 54, 126);
+  ctx.fillText('ASHEN BANNER', 54, 126);
+  ctx.restore();
 }
 
 export function drawUnits(ctx, state) {

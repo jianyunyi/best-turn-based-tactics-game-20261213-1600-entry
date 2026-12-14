@@ -2,6 +2,12 @@ export const CARDINALS = Object.freeze([[1, 0], [-1, 0], [0, 1], [0, -1]]);
 export const tileAt = (terrain, x, y) => terrain[y]?.[x] ?? { type: 'void' };
 export const inside = (x, y, cols = 14, rows = 9) => x >= 0 && y >= 0 && x < cols && y < rows;
 export const manhattan = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+export const footprint = unit => unit.boss
+  ? [[unit.x, unit.y], [unit.x + 1, unit.y], [unit.x, unit.y + 1], [unit.x + 1, unit.y + 1]]
+  : [[unit.x, unit.y]];
+export const occupant = (units, x, y) => units.find(unit => unit.alive && footprint(unit).some(([col, row]) => col === x && row === y));
+export const enraged = unit => unit.boss && unit.alive && unit.hp * 2 < unit.maxHp;
+export const blastCells = (x, y, radius) => [...crossCells(x, y, radius), [x-1,y-1], [x+1,y-1], [x-1,y+1], [x+1,y+1]];
 
 export function movementCost(tile) {
   if (!tile || tile.type === 'void') return Infinity;
@@ -12,7 +18,7 @@ export function movementCost(tile) {
 }
 
 export function pathCosts(unit, terrain, units = [], maxCost = unit.move - Number(!!unit.slowed)) {
-  const blocked = new Set(units.filter((other) => other.alive && other.id !== unit.id).map((other) => `${other.x},${other.y}`));
+  const blocked = new Set(units.filter(other => other.alive && other.id !== unit.id).flatMap(footprint).map(cell => cell.join(',')));
   const costs = new Map([[`${unit.x},${unit.y}`, 0]]);
   const paths = new Map([[`${unit.x},${unit.y}`, [[unit.x, unit.y]]]]);
   const pending = [{ x: unit.x, y: unit.y, cost: 0 }];
@@ -94,6 +100,10 @@ export function damagePreview(attacker, target, terrain, options = {}) {
 }
 
 export function canAttack(attacker, target, terrain, options = {}) {
+  if (target.boss) {
+    const checks = footprint(target).map(([x, y]) => canAttack(attacker, { x, y }, terrain, options));
+    return checks.find(check => check.ok) ?? checks[0];
+  }
   const distance = manhattan(attacker, target);
   const highBonus = tileAt(terrain, attacker.x, attacker.y).type === 'high' ? 1 : 0;
   const maxRange = (options.range ?? attacker.range) + highBonus;
@@ -118,10 +128,10 @@ export function enemyThreats(terrain, units) {
     for (const key of origins.keys()) {
       const [x, y] = key.split(',').map(Number);
       const origin = { ...enemy, x, y };
-      const reach = enemy.range + 1;
+      const reach = enemy.className === 'Brute' ? 2 : enemy.range + 1;
       for (let row = Math.max(0, y - reach); row <= Math.min(terrain.length - 1, y + reach); row++) {
         for (let col = Math.max(0, x - reach); col <= Math.min(terrain[0].length - 1, x + reach); col++) {
-          if (!canAttack(origin, { x: col, y: row }, terrain).ok) continue;
+          if (enemy.className === 'Brute' ? manhattan(origin, { x: col, y: row }) > 2 : !canAttack(origin, { x: col, y: row }, terrain).ok) continue;
           const area = enemy.className === 'Brute' ? crossCells(col, row) : [[col, row]];
           for (const cell of area) if (inside(...cell, terrain[0].length, terrain.length)) cells.add(cell.join(','));
         }
@@ -136,7 +146,7 @@ export function shoveLanding(attacker, target, terrain, units) {
   const dy = Math.sign(target.y - attacker.y);
   const x = target.x + dx;
   const y = target.y + dy;
-  const occupied = units.some((unit) => unit.alive && unit.id !== target.id && unit.x === x && unit.y === y);
+  const occupied = target.boss || occupant(units, x, y);
   if (!inside(x, y, terrain[0]?.length ?? 14, terrain.length) || occupied) return { x: target.x, y: target.y, pushed: false, bonus: 0 };
   const type = tileAt(terrain, x, y).type;
   return { x, y, pushed: true, bonus: type === 'fire' ? 4 : type === 'river' ? 2 : 0, terrain: type };
@@ -161,6 +171,8 @@ export function lineTargets(attacker, target, units, maxRange) {
   const dy = Math.sign(target.y - attacker.y);
   if (dx !== 0 && dy !== 0) return [];
   return units.filter((unit) => unit.alive && unit.faction !== attacker.faction &&
-    ((dx && unit.y === attacker.y && Math.sign(unit.x - attacker.x) === dx && Math.abs(unit.x - attacker.x) <= maxRange) ||
-    (dy && unit.x === attacker.x && Math.sign(unit.y - attacker.y) === dy && Math.abs(unit.y - attacker.y) <= maxRange)));
+    footprint(unit).some(([x, y]) =>
+      (dx && y === attacker.y && Math.sign(x - attacker.x) === dx && Math.abs(x - attacker.x) <= maxRange) ||
+      (dy && x === attacker.x && Math.sign(y - attacker.y) === dy && Math.abs(y - attacker.y) <= maxRange)))
+    .sort((first, second) => manhattan(attacker, first) - manhattan(attacker, second));
 }

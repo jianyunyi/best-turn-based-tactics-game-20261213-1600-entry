@@ -4,7 +4,7 @@ import { telegraphInfo } from './combat.js';
 import { updateEffects, drawEffects, drawTurnBanner } from './effects.js';
 import { bindInput } from './input.js';
 import { drawBoardBase, drawOverlays, tileCenter } from './render-board.js';
-import { drawUnit, drawUnits } from './render-units.js';
+import { drawCoverImpact, drawUnit, drawUnits } from './render-units.js';
 import { drawBattleUI, drawCampaign, drawMute, drawTitle, drawUpgradeScreen, drawVictory } from './render-ui.js';
 import { drawFieldGuide } from './guide.js';
 import { createGame } from './state.js';
@@ -75,6 +75,7 @@ function drawBattle() {
   drawUnits(context, state);
   drawGhostPreview();
   drawEffects(context, state);
+  if (state.coverCrit) drawCoverImpact(context, state);
   drawTurnBanner(context, state);
   drawBattleUI(context, state);
   if (state.preview?.target) {
@@ -93,7 +94,8 @@ function draw() {
   else if (state.screen === 'campaign') drawCampaign(context, state);
   else if (state.screen === 'battle') drawBattle();
   else if (state.screen === 'victory' || state.screen === 'defeat') {
-    drawBattle(); drawVictory(context, state, state.screen === 'defeat');
+    if (state.screen === 'defeat') drawBattle();
+    drawVictory(context, state, state.screen === 'defeat');
   } else if (state.screen === 'upgrade') {
     drawCampaign(context, state); drawUpgradeScreen(context, state);
   }

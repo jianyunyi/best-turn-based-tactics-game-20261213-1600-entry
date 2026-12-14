@@ -67,10 +67,27 @@ export function drawEffects(ctx, state) {
       ctx.beginPath(); ctx.moveTo(from.x, from.y + 5); ctx.lineTo(to.x, to.y + 5); ctx.stroke();
     } else if (effect.kind === 'burst') {
       const center = tileCenter(effect.x, effect.y);
-      ctx.globalAlpha = 0.75 * (1 - progress);
-      ctx.strokeStyle = '#FF8A5C'; ctx.lineWidth = 8 - progress * 5;
-      ctx.shadowColor = '#FF4A2E'; ctx.shadowBlur = 24;
-      ctx.beginPath(); ctx.arc(center.x, center.y, 18 + progress * 118, 0, Math.PI * 2); ctx.stroke();
+      ctx.translate(center.x, center.y);
+      const radius = 14 + 123 * (1 - (1-progress)**2);
+      ctx.globalAlpha = Math.min(1, (1-progress)*2);
+      const glow = ctx.createRadialGradient(0,0,0,0,0,radius*1.5);
+      glow.addColorStop(0, '#ffdb5630'); glow.addColorStop(.55, '#ff440099'); glow.addColorStop(1, '#ff260000');
+      ctx.fillStyle = glow; ctx.fillRect(-220,-220,440,440);
+      ctx.shadowColor = '#ff4100'; ctx.shadowBlur = 20;
+      for (const [color,width] of [['#ff3908',22],['#ff9b0b',12],['#fff9ac',5]]) {
+        ctx.strokeStyle = color; ctx.lineWidth = width;
+        ctx.beginPath(); ctx.arc(0,0,radius,0,Math.PI*2); ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+      for (let index=0; index<112; index++) {
+        ctx.save(); ctx.rotate(index*2.4 + progress*.7);
+        const length = 9 + (index*71%43)*(1-progress);
+        const offset = radius + (index%3 ? 0 : (index%11-5)*12);
+        ctx.fillStyle = index%3 ? '#ff6b08' : '#ffe779';
+        ctx.beginPath(); ctx.moveTo(offset-4,-5); ctx.lineTo(offset+length, -length*.48);
+        ctx.lineTo(offset+7,4); ctx.fill();
+        ctx.fillStyle = '#fff9b3'; ctx.fillRect(offset+length+progress*44,0,5,3); ctx.restore();
+      }
     } else if (effect.kind === 'ward') {
       const center = tileCenter(effect.x, effect.y);
       ctx.globalAlpha = Math.min(1, (1 - progress) * 2);
@@ -108,14 +125,22 @@ export function drawEffects(ctx, state) {
       ctx.globalAlpha = 1 - progress; ctx.strokeStyle = effect.color; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.quadraticCurveTo((from.x + to.x) / 2, Math.min(from.y, to.y) - 32, to.x, to.y); ctx.stroke();
     }
+    if (['heal','ward','lunge','pierce','slam'].includes(effect.kind)) {
+      const center = effect.to ? pointAt(effect.to) : tileCenter(effect.x,effect.y);
+      ctx.translate(center.x,center.y); ctx.globalAlpha = 1-progress;
+      ctx.fillStyle = effect.color ?? (effect.kind === 'ward' ? COLORS.moveEdge : COLORS.ember);
+      for (let index=0; index<18; index++) {
+        ctx.rotate(Math.PI/9); ctx.fillRect(14+progress*(40+index%4*12),0,12,3);
+      }
+    }
     ctx.restore();
   }
   for (const floater of state.floaters) {
     const center = tileCenter(floater.x, floater.y);
     const rise = Math.min(22, floater.age * 28);
-    ctx.save(); ctx.globalAlpha = Math.max(0, 1 - floater.age / floater.duration);
-    ctx.font = `900 ${floater.kind === 'crit' ? 30 : floater.kind === 'miss' ? 22 : 26}px system-ui`;
-    ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#17191d';
+    ctx.save(); ctx.globalAlpha = Math.min(1, 2 - 2*floater.age/floater.duration);
+    ctx.font = `900 ${floater.kind === 'damage' ? 34 : floater.kind === 'spell' ? 35 : floater.kind === 'crit' ? 30 : floater.kind === 'miss' ? 22 : 26}px system-ui`;
+    ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = '#17191d';
     ctx.strokeText(floater.text, center.x, center.y - 21 - rise);
     ctx.fillStyle = floater.color; ctx.fillText(floater.text, center.x, center.y - 21 - rise);
     ctx.restore();
@@ -136,6 +161,7 @@ export function drawEffects(ctx, state) {
 
 export function drawTurnBanner(ctx, state) {
   if (!state.banner || state.bannerTimer <= 0) return;
+  if (state.effects.length || state.floaters.length) return;
   const elapsed = 1.35 - state.bannerTimer;
   const entered = Math.min(1, elapsed / 0.24);
   const leaving = Math.min(1, state.bannerTimer / 0.2);

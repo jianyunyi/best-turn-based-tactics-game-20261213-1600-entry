@@ -20,7 +20,7 @@ const PAGES = [
     items: [
       ['1 · LANCER', 'Shove pushes a foe away. A river or flame landing deals bonus damage; the spear can pierce its line.'],
       ['2 · RANGER', 'Piercing Shot travels along a row or column and can hit every foe in its path. High ground adds range.'],
-      ['3 · ASH MAGE', 'Cinderburst detonates in a cross. Fresh flames burn units and leave temporary scorched ground.'],
+      ['3 · ASH MAGE', 'Cinderburst hits a 3×3 square. Fresh flames burn units and leave temporary scorched ground.'],
       ['4 · SHIELDBEARER', 'Bulwark gives nearby allies a shield that blocks a hit and discourages enemy aim.'],
       ['5 · FIELD MEDIC', 'Mend is a range-two tonic: it restores health and clears burn or bleed on an ally.'],
     ],
@@ -46,7 +46,7 @@ const PAGES = [
       ['ARBALIST', 'A pinning bolt can slow a hero’s next move. Trees can break its line of sight.'],
       ['HEXER', 'Ash Mark makes the next hit on that hero land harder. Shield up before the follow-through.'],
       ['BRUTE', 'A short-range crush catches nearby allies together. Spread before the impact.'],
-      ['WARLORD', 'A gold warning marks its next slam tile. Move clear before the following activation.'],
+      ['WARLORD', 'Red cross every third round. Leave before the slam. Below half health, it hits for 15 instead of 10.'],
     ],
   },
   {
@@ -58,7 +58,7 @@ const PAGES = [
       ['CINDERWOOD', `${OBJECTIVES[1].goal}. The banner is worth more than a clean fight.`],
       ['THRONE OF ASH', `${OBJECTIVES[2].goal}. The telegraphed slam is a chance to take the flank.`],
       ['DOCTRINES', 'Longer Stride improves movement, Hardened Line adds health, Ember Mastery raises skill tiers.'],
-      ['CONTROLS', 'Hold Shift for enemy threats. Esc cancels an ability. M toggles sound. H closes this manual.'],
+      ['CONTROLS', 'T toggles threats. Hold Shift to peek. Esc cancels an ability. M toggles sound. H closes this manual.'],
     ],
   },
 ];

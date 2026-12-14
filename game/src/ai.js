@@ -1,4 +1,4 @@
-import { canAttack, damagePreview, manhattan, pathCosts, tileAt } from './rules.js';
+import { canAttack, damagePreview, enraged, manhattan, pathCosts, tileAt } from './rules.js';
 import { applyDamage, addFloater, finishActivation, livingUnits } from './state.js';
 import { recordJournal } from './journal.js';
 
@@ -107,10 +107,11 @@ function bossAction(state, boss, heroes) {
     const [x, y] = boss.telegraph;
     state.effects.push({ kind: 'slam', x, y, age: 0, duration: 0.8 });
     state.shake = 0.35;
-    for (const hero of heroes) if (manhattan(hero, { x, y }) <= 1) applyDamage(state, hero, 10, { trueDamage: false });
+    for (const hero of heroes) if (manhattan(hero, { x, y }) <= 1) applyDamage(state, hero, enraged(boss) ? 15 : 10);
     boss.telegraph = null;
     return true;
   }
+  if (state.round % 3 !== 1) return true;
   const target = chooseSlamCenter(boss, heroes);
   boss.telegraph = [target.x, target.y];
   addFloater(state, target.x, target.y, 'SLAM INCOMING', '#FFD34D', 'warning');

@@ -9,7 +9,7 @@ import { recordJournal } from './journal.js';
 const ENEMY_SETS = [
   [['Raider', 10, 2], ['Arbalist', 11, 4], ['Hexer', 12, 6], ['Brute', 9, 7]],
   [['Raider', 10, 1], ['Arbalist', 12, 2], ['Hexer', 11, 4], ['Brute', 10, 6], ['Raider', 12, 7]],
-  [['Brute', 9, 1], ['Arbalist', 11, 2], ['Hexer', 12, 4], ['Raider', 10, 6], ['Warlord', 11, 4]],
+  [['Brute', 9, 1], ['Arbalist', 11, 2], ['Hexer', 12, 4], ['Raider', 10, 6], ['Warlord', 9, 4]],
 ];
 
 function enemyGroup(mapIndex) {
@@ -219,7 +219,7 @@ export function applyDamage(state, target, damage, options = {}) {
   target.hitFlash = options.critical ? 0.32 : 0.2;
   if (options.burn) target.burn = Math.max(target.burn, options.burn);
   state.score.damage += target.faction === 'enemy' ? actual : 0;
-  addFloater(state, target.x, target.y, `−${actual}`, options.critical ? '#FFD34D' : '#F2EEE6', 'damage');
+  addFloater(state, target.x + (target.boss ? 1.6 : 0), target.y + (target.boss ? .6 : 0), `−${actual}`, options.critical ? '#FFD34D' : '#F2EEE6', 'damage');
   if (target.hp <= 0) {
     target.hp = 0;
     target.alive = false;

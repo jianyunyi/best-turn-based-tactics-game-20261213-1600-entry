@@ -19,7 +19,7 @@ export const CLASS_STATS = Object.freeze({
   Arbalist: { hp: 16, atk: 5, range: 4, move: 3, speed: 4, ability: 'Pinning Bolt', glyph: '⌖' },
   Hexer: { hp: 17, atk: 6, range: 3, move: 3, speed: 5, ability: 'Ash Mark', glyph: '◈' },
   Brute: { hp: 27, atk: 7, range: 1, move: 3, speed: 2, ability: 'Crush', glyph: '◆' },
-  Warlord: { hp: 46, atk: 9, range: 1, move: 3, speed: 4, ability: 'Slam', glyph: '♜' },
+  Warlord: { hp: 96, atk: 9, range: 1, move: 0, speed: 4, ability: 'Slam', glyph: '♜' },
 });
 export const HEROES = Object.freeze(['Lancer', 'Ranger', 'Ash Mage', 'Shieldbearer', 'Field Medic']);
 export const OBJECTIVES = Object.freeze([

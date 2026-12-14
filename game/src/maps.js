@@ -26,6 +26,7 @@ function cinderwood() {
   paint(terrain, [[6, 5], [7, 5]], 'river');
   paint(terrain, [[6, 4]], 'banner');
   paint(terrain, [[2, 7], [11, 7]], 'fort');
+  paint(terrain, [[0,3],[3,5],[8,7],[13,3]], 'forest');
   return { id: 1, name: 'Cinderwood Pass', objective: 'Seize the banner tile', terrain };
 }
 
@@ -35,6 +36,9 @@ function throne() {
   paint(terrain, [[3, 1], [10, 1], [3, 7], [10, 7]], 'forest');
   paint(terrain, [[6, 1], [7, 1], [6, 7], [7, 7]], 'high');
   paint(terrain, [[6, 4]], 'banner');
+  paint(terrain, [[0,2],[1,5],[3,4],[12,1],[13,5],[12,7]], 'forest');
+  paint(terrain, [[4,5],[8,3],[11,6],[10,2],[6,8],[13,3]], 'fire');
+  paint(terrain, [[2,3],[5,4],[7,2],[9,7],[11,3],[12,5],[7,5]], 'ash');
   return { id: 2, name: 'Throne of Ash', objective: 'Defeat the Warlord', terrain };
 }
 

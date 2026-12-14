@@ -2,7 +2,7 @@ import { VIEW } from './config.js';
 import { audio } from './audio.js';
 import { basicAttack, useAbility, previewAgainst } from './combat.js';
 import { unitAtPoint } from './render-units.js';
-import { pathCosts, tileAt } from './rules.js';
+import { occupant, pathCosts, tileAt } from './rules.js';
 import { guidePageCount } from './guide.js';
 import { addFloater, campaignStart, chooseUpgrade, finishActivation, findUnit, startBattle } from './state.js';
 import { clearCampaignSave, restoreCampaign, saveCampaign } from './save.js';
@@ -34,7 +34,7 @@ function clickBattle(state, point) {
   }
   const tile = unitAtPoint(point);
   if (!tile) return;
-  const target = state.units.find((unit) => unit.alive && unit.x === tile.x && unit.y === tile.y);
+  const target = occupant(state.units, tile.x, tile.y);
   const actor = selectable(state);
   if (!actor) return;
   if (state.mode === 'ability') {
@@ -103,7 +103,7 @@ function hoverBattle(state, point) {
   state.hovered = tile;
   const actor = selectable(state);
   if (!tile || !actor) { state.preview = null; return; }
-  const target = state.units.find((unit) => unit.alive && unit.x === tile.x && unit.y === tile.y);
+  const target = occupant(state.units, tile.x, tile.y);
   if (target?.faction === 'enemy') state.preview = previewAgainst(state, actor, target, state.mode === 'ability');
   else if (target?.faction === 'ally' && actor.className === 'Field Medic' && state.mode === 'ability') {
     state.preview = { target, damage: 0, chance: 100, crit: 0, reasons: [], ability: 'Mend' };
@@ -199,6 +199,7 @@ export function bindInput(canvas, state) {
     }
     if (state.screen !== 'battle') return;
     if (event.key === 'Shift') state.showThreats = true;
+    if (event.code === 'KeyT' && !event.repeat) state.threatToggle = !state.threatToggle;
     if (event.code === 'KeyH') { state.guideOpen = true; return; }
     if (event.code === 'Escape') { state.mode = 'select'; state.preview = null; return; }
     if (event.code === 'KeyM') { state.muted = !audio.mute(); return; }

@@ -1,6 +1,6 @@
 import { COLORS } from './config.js';
 import { addFloater, announce, applyDamage, checkOutcome, finishActivation, livingUnits } from './state.js';
-import { canAttack, crossCells, damagePreview, lineTargets, manhattan, shoveLanding, tileAt, unitsInCross } from './rules.js';
+import { blastCells, canAttack, damagePreview, footprint, lineTargets, manhattan, occupant, shoveLanding, tileAt } from './rules.js';
 import { abilityName } from './units.js';
 import { recordJournal } from './journal.js';
 
@@ -14,6 +14,7 @@ export function previewAgainst(state, attacker, target, ability = false) {
   if (ability && attacker.className === 'Ash Mage') options = { damageBonus: attacker.atk + 2 + (attacker.tier > 1 ? 2 : 0), base: 100 };
   if (ability && attacker.className === 'Ranger') options = { damageBonus: attacker.atk + 2 + (attacker.tier > 1 ? 2 : 0) };
   if (ability && attacker.className === 'Lancer') options = { damageBonus: 1 + (attacker.tier > 1 ? 2 : 0), bonus: 5, bonusLabel: 'Spear rush' };
+  if (ability && attacker.className === 'Ranger') options.critChance = 0;
   const preview = damagePreview(attacker, target, state.terrain, options);
   const landing = ability && attacker.className === 'Lancer' ? shoveLanding(attacker, target, state.terrain, state.units) : null;
   const counter = counterPreview(state, attacker, target, ability);
@@ -57,11 +58,12 @@ function strike(state, attacker, target) {
 
 export function useAbility(state, actor, x, y) {
   if (!actor?.alive || actor.faction !== 'ally' || actor.acted) return false;
-  const target = state.units.find((unit) => unit.alive && unit.x === x && unit.y === y);
+  const target = occupant(state.units, x, y);
+  const aim = { x, y };
   const name = actor.className;
   if (name === 'Lancer') {
-    if (!target || target.faction === actor.faction || manhattan(actor, target) > 2 || (actor.x !== target.x && actor.y !== target.y)) return false;
-    const line = lineTargets(actor, target, state.units, 2);
+    if (!target || target.faction === actor.faction || manhattan(actor, aim) > 2 || (actor.x !== x && actor.y !== y)) return false;
+    const line = lineTargets(actor, aim, state.units, 2);
     if (!line.length) return false;
     for (const foe of line) {
       makeShot(state, actor, foe, 'lunge', COLORS.gold);
@@ -81,9 +83,9 @@ export function useAbility(state, actor, x, y) {
     addFloater(state, actor.x, actor.y, 'SHOVE', COLORS.gold);
     recordJournal(state, 'ability', 'Shove pierces the line and drives its target back.', actor.id);
   } else if (name === 'Ranger') {
-    if (!target || target.faction === actor.faction || !canAttack(actor, target, state.terrain, { line: true }).ok) return false;
+    if (!target || target.faction === actor.faction || !canAttack(actor, aim, state.terrain, { line: true }).ok) return false;
     const highBonus = tileAt(state.terrain, actor.x, actor.y).type === 'high' ? 1 : 0;
-    const hits = lineTargets(actor, target, state.units, actor.range + highBonus);
+    const hits = lineTargets(actor, aim, state.units, actor.range + highBonus);
     if (!hits.length) return false;
     for (const enemy of hits) {
       makeShot(state, actor, enemy, 'arrow', '#EAF7FF');
@@ -96,8 +98,9 @@ export function useAbility(state, actor, x, y) {
     const rangeBonus = state.terrain[actor.y]?.[actor.x]?.type === 'high' ? 1 : 0;
     if (manhattan(actor, { x, y }) > actor.range + rangeBonus) return false;
     const radius = actor.tier > 1 ? 2 : 1;
-    const cells = crossCells(x, y, radius).filter(([cx, cy]) => cx >= 0 && cy >= 0 && cx < 14 && cy < 9);
-    const victims = unitsInCross(state.units, x, y, radius).filter((unit) => unit.faction !== actor.faction);
+    const cells = blastCells(x, y, radius).filter(([cx, cy]) => cx >= 0 && cy >= 0 && cx < 14 && cy < 9);
+    const victims = state.units.filter(unit => unit.alive && unit.faction !== actor.faction &&
+      footprint(unit).some(([col, row]) => cells.some(([cx, cy]) => col === cx && row === cy)));
     for (const enemy of victims) {
       makeShot(state, actor, enemy, 'cinder', '#FF8A5C');
       rollHit(state, actor, enemy, { base: 100, damageBonus: actor.atk + 2 + (actor.tier > 1 ? 2 : 0), burn: 1 });
@@ -107,10 +110,13 @@ export function useAbility(state, actor, x, y) {
       if (old.type === 'river' || old.type === 'fort' || old.type === 'banner') continue;
       state.terrain[cy][cx] = { type: 'fire', temporary: 1 };
       state.scorched ??= [];
-      state.scorched.push({ x: cx, y: cy, rounds: 2, previous: { ...old } });
+      const existing = state.scorched.find(cell => cell.x === cx && cell.y === cy);
+      if (existing) existing.rounds = 2;
+      else state.scorched.push({ x: cx, y: cy, rounds: 2, previous: { ...old } });
     }
-    state.effects.push({ kind: 'burst', x, y, age: 0, duration: 0.6 });
-    addFloater(state, x, y, 'CINDERBURST', COLORS.emberRed);
+    state.effects.push({ kind: 'burst', x, y, age: 0, duration: 0.94 });
+    state.shake = 0.32;
+    addFloater(state, x, Math.max(0.6, y - 1.85), abilityName(actor).toUpperCase(), COLORS.ember, 'spell');
     recordJournal(state, 'ability', `Cinderburst ignites ${cells.length} tiles and strikes ${victims.length} foe${victims.length === 1 ? '' : 's'}.`, actor.id);
   } else if (name === 'Shieldbearer') {
     const allies = livingUnits(state, 'ally').filter((unit) => manhattan(actor, unit) <= 1);
@@ -130,6 +136,7 @@ export function useAbility(state, actor, x, y) {
     state.effects.push({ kind: 'heal', from: [actor.x, actor.y], to: [target.x, target.y], age: 0, duration: 0.5, color: COLORS.green });
     recordJournal(state, 'ability', `Mend restores ${target.className} and clears harmful status.`, actor.id);
   } else return false;
+  if (name === 'Ranger' || name === 'Lancer') state.shake = Math.max(state.shake, .13);
   actor.acted = true;
   state.undoMove = null;
   state.mode = 'select';

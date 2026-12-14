@@ -1,5 +1,5 @@
 import { COLORS, VIEW } from './config.js';
-import { crossCells, enemyThreats, tileAt } from './rules.js';
+import { blastCells, crossCells, enemyThreats, tileAt } from './rules.js';
 
 const { tile, boardX, boardY, cols, rows } = VIEW;
 const tileRect = (x, y) => ({ x: boardX + x * tile, y: boardY + y * tile, w: tile, h: tile });
@@ -48,6 +48,9 @@ function drawForest(ctx, x, y) {
 function drawHigh(ctx, x, y) {
   ctx.fillStyle = '#78694e';
   ctx.fillRect(x, y, tile, tile);
+  ctx.fillStyle = '#423326'; ctx.fillRect(x+5,y+43,56,18);
+  ctx.fillStyle = '#78502e';
+  for (let step=0; step<5; step++) ctx.fillRect(x+7+step*11, y+40, 9, 19-step%2*3);
   ctx.fillStyle = COLORS.high;
   ctx.beginPath();
   ctx.moveTo(x + 3, y + 18);
@@ -58,6 +61,7 @@ function drawHigh(ctx, x, y) {
   ctx.lineTo(x + 8, y + 54);
   ctx.closePath();
   ctx.fill();
+  ctx.save(); ctx.translate(0,-6); ctx.shadowColor = '#382512'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 5;
   ctx.fillStyle = COLORS.highTop;
   ctx.beginPath();
   ctx.moveTo(x + 6, y + 17);
@@ -68,7 +72,7 @@ function drawHigh(ctx, x, y) {
   ctx.lineTo(x + 11, y + 47);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255,244,200,.28)';
+  ctx.restore(); ctx.strokeStyle = '#fce2a4';
   ctx.beginPath();
   ctx.moveTo(x + 13, y + 20);
   ctx.lineTo(x + 45, y + 21);
@@ -146,13 +150,14 @@ function drawBanner(ctx, x, y) {
   ctx.strokeStyle = COLORS.gold;
   ctx.lineWidth = 3;
   ctx.beginPath(); ctx.arc(x + 32, y + 32, 23, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = COLORS.gold;
-  ctx.beginPath(); ctx.moveTo(x + 29, y + 10); ctx.lineTo(x + 47, y + 22); ctx.lineTo(x + 29, y + 33); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#F4E2A1'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(x + 28, y + 9); ctx.lineTo(x + 28, y + 54); ctx.stroke();
+  ctx.fillStyle = '#ad2920'; ctx.strokeStyle = '#ffdc73'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x+20,y+7); ctx.lineTo(x+56,y+13); ctx.lineTo(x+48,y+23);
+  ctx.lineTo(x+55,y+36); ctx.lineTo(x+20,y+30); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffdf75'; ctx.fillRect(x+17,y+4,4,51);
+  ctx.save(); ctx.font = 'bold 19px system-ui'; ctx.textAlign = 'center'; ctx.fillText('✦',x+35,y+28); ctx.restore();
 }
 
-export function drawTile(ctx, tileData, gx, gy) {
+export function drawTile(ctx, tileData, gx, gy, softGrid = false) {
   const { x, y } = tileRect(gx, gy);
   if (tileData.type === 'forest') drawForest(ctx, x, y);
   else if (tileData.type === 'high') drawHigh(ctx, x, y);
@@ -161,9 +166,10 @@ export function drawTile(ctx, tileData, gx, gy) {
   else if (tileData.type === 'fire' || tileData.type === 'ash') drawFire(ctx, x, y, gx, gy, tileData.type === 'ash');
   else if (tileData.type === 'banner') drawBanner(ctx, x, y);
   else drawGrass(ctx, x, y, tileData.variant ?? ((gx + gy) % 3));
-  ctx.strokeStyle = 'rgba(0,0,0,.28)';
+  ctx.strokeStyle = softGrid ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.28)';
   ctx.lineWidth = 1;
   ctx.strokeRect(x + 0.5, y + 0.5, tile - 1, tile - 1);
+  if (softGrid) return;
   ctx.strokeStyle = 'rgba(255,255,255,.06)';
   ctx.strokeRect(x + 1.5, y + 1.5, tile - 3, tile - 3);
 }
@@ -173,7 +179,12 @@ export function drawBoardBase(ctx, state) {
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
   ctx.fillStyle = '#252930';
   ctx.fillRect(boardX - 8, boardY - 8, cols * tile + 16, rows * tile + 16);
-  for (let y = 0; y < rows; y += 1) for (let x = 0; x < cols; x += 1) drawTile(ctx, state.terrain[y][x], x, y);
+  for (let y = 0; y < rows; y += 1) for (let x = 0; x < cols; x += 1) drawTile(ctx, state.terrain[y][x], x, y, state.coverCrit);
+  for (let index = 0; index < 85; index++) {
+    const drift = state.anim * (7 + index % 9);
+    ctx.fillStyle = index % 3 ? '#fff6c28c' : '#ffa332';
+    ctx.fillRect(boardX + (index*173 + drift) % 892, boardY + (index*71 + 576 - drift%576) % 576, 3, 2);
+  }
   ctx.strokeStyle = 'rgba(255,255,255,.28)';
   ctx.lineWidth = 2;
   ctx.strokeRect(boardX, boardY, cols * tile, rows * tile);
@@ -197,9 +208,9 @@ function drawOverlayCell(ctx, x, y, fill, edge, alpha, region, width) {
 }
 
 export function drawOverlays(ctx, state) {
-  if (state.showThreats) {
+  if (state.showThreats || state.threatToggle) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(255,76,61,.8)'; ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(198,133,255,.56)'; ctx.lineWidth = 2;
     ctx.beginPath();
     for (const key of enemyThreats(state.terrain, state.units)) {
       const point = tileRect(...key.split(',').map(Number));
@@ -212,19 +223,27 @@ export function drawOverlays(ctx, state) {
   }
   for (const key of state.reachable.keys()) {
     const [x, y] = key.split(',').map(Number);
-    drawOverlayCell(ctx, x, y, COLORS.move, COLORS.moveEdge, state.mode === 'ability' ? 0.22 : 0.32, state.reachable, 2);
+    const point = tileRect(x,y);
+    ctx.fillStyle = '#06265a65'; ctx.fillRect(point.x,point.y,tile,tile);
+    drawOverlayCell(ctx, x, y, COLORS.move, '#8eddff', state.mode === 'ability' ? 0.25 : 0.32, state.reachable, 3);
   }
   if (state.mode === 'ability' && state.selectedId) {
     const selected = state.units.find((unit) => unit.id === state.selectedId);
     const cells = selected?.className === 'Ash Mage'
       ? (() => {
         const center = state.hovered ?? (state.preview?.target ? { x: state.preview.target.x, y: state.preview.target.y } : selected);
-        return crossCells(center.x, center.y, selected.tier > 1 ? 2 : 1)
+        return blastCells(center.x, center.y, selected.tier > 1 ? 2 : 1)
           .filter(([x, y]) => x >= 0 && y >= 0 && x < cols && y < rows);
       })()
       : Array.from({ length: cols * rows }, (_, index) => [index % cols, Math.floor(index / cols)]).filter(([x, y]) => Math.abs(x - selected.x) + Math.abs(y - selected.y) <= selected.range);
     const region = new Set(cells.map(cell => cell.join(',')));
     for (const [x, y] of cells) drawOverlayCell(ctx, x, y, COLORS.attack, '#FF8A5C', 0.30, region, 3);
+  }
+  const mark = state.units.find(unit => unit.boss && unit.alive)?.telegraph;
+  if (mark) {
+    const area = crossCells(...mark).filter(([x,y]) => state.terrain[y]?.[x]);
+    const region = new Set(area.map(cell => cell.join(',')));
+    for (const [x,y] of area) drawOverlayCell(ctx, x, y, '#ed152c', '#ffbaa0', .69, region, 4);
   }
   if (state.preview?.target) {
     const target = state.preview.target;
